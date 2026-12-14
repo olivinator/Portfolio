@@ -1,0 +1,1654 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wellness Snapshot — SonderMind</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,600;0,700;1,400&family=Inclusive+Sans:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --brand: #0c3b4a;
+  --brand-hover: #426975;
+  --action: #0D6A97;
+  --tx-s: #4a6b7a;
+  --tx-m: #5e666b;
+  --n-15: #D8D8D8;
+  --n-white: #ffffff;
+  --sand-2: #FFFEFD;
+  --sand-1: #FDFBF7;
+  --sand-0: #F3EEE9;
+  --card-border: #e2e6e4;
+  --teal-60: #007a84;
+  --teal-20: #BAD6DE;
+  --teal-05: #E5F0F1;
+  --c-em: #EB561D;
+  --c-cog: #007A84;
+  --c-soc: #6069A8;
+  --c-phy: #088463;
+  --c-env: #4BA039;
+  --c-spi: #818ECE;
+  --ease: cubic-bezier(0.2,0,0,1);
+  --ease-enter: cubic-bezier(0,0,0.2,1);
+  --ease-spring: cubic-bezier(0.34,1.56,0.64,1);
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: #0d1a14;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  min-height: 100vh;
+  padding: 32px 16px 48px;
+  font-family: 'Inclusive Sans', sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ─── SCENARIO SWITCHER ─── */
+.scenario-bar {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 20px;
+  background: rgba(255,255,255,.07);
+  padding: 6px;
+  border-radius: 40px;
+  border: 1px solid rgba(255,255,255,.1);
+}
+.scenario-btn {
+  padding: 7px 20px;
+  border: none;
+  border-radius: 40px;
+  font-family: 'Inclusive Sans', sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  background: transparent;
+  color: rgba(255,255,255,.5);
+  transition: background .2s var(--ease), color .2s var(--ease);
+}
+.scenario-btn.active {
+  background: rgba(255,255,255,.12);
+  color: #fff;
+}
+
+/* ─── PHONE SHELL ─── */
+.phone-shell {
+  width: 393px;
+  height: 852px;
+  border-radius: 54px;
+  border: 4px solid #334155;
+  background: var(--sand-1);
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 32px 80px rgba(0,0,0,.6), 0 0 0 1px rgba(255,255,255,.04);
+  transform-origin: top center;
+}
+
+/* Side buttons */
+.phone-shell::before {
+  content: '';
+  position: absolute;
+  right: -7px;
+  top: 160px;
+  width: 4px;
+  height: 72px;
+  background: #334155;
+  border-radius: 2px;
+  z-index: 200;
+}
+.phone-shell::after {
+  content: '';
+  position: absolute;
+  left: -7px;
+  top: 140px;
+  width: 4px;
+  height: 48px;
+  background: #334155;
+  border-radius: 2px;
+  box-shadow: 0 64px 0 #334155, 0 116px 0 #334155;
+  z-index: 200;
+}
+
+/* Dynamic Island */
+.dynamic-island {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 126px;
+  height: 37px;
+  background: #000;
+  border-radius: 20px;
+  z-index: 100;
+}
+
+/* Home indicator */
+.home-indicator {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 134px;
+  height: 5px;
+  background: rgba(12,59,74,.18);
+  border-radius: 3px;
+  z-index: 100;
+}
+
+/* ─── SCREENS CONTAINER ─── */
+.screens-container {
+  position: absolute;
+  inset: 0;
+  border-radius: 50px;
+  overflow: hidden;
+}
+
+/* ─── STATUS BAR ─── */
+.status-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 24px 8px;
+  height: 58px;
+  flex-shrink: 0;
+  background: var(--sand-1);
+  position: sticky;
+  top: 0;
+  z-index: 50;
+}
+.status-time {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--brand);
+  font-family: 'Inclusive Sans', sans-serif;
+  letter-spacing: -.2px;
+}
+.status-icons {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--brand);
+}
+
+/* ─── SCREEN 1: OVERVIEW ─── */
+.screen-overview {
+  position: absolute;
+  inset: 0;
+  border-radius: 50px;
+  background: var(--sand-1);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  z-index: 1;
+  transition: transform .4s var(--ease), border-radius .4s var(--ease);
+  will-change: transform;
+}
+.screen-overview.pushed {
+  transform: translateX(-24px) scale(0.97);
+}
+
+.overview-scroll {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 80px;
+}
+.overview-scroll::-webkit-scrollbar { display: none; }
+
+/* Overview header */
+.overview-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 8px 20px 4px;
+}
+.overview-title {
+  font-family: 'Lora', serif;
+  font-size: 24px;
+  font-weight: 400;
+  color: var(--brand);
+  line-height: 1.2;
+}
+.close-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: rgba(12,59,74,.07);
+  border: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--brand);
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+/* Replay pill */
+.replay-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin: 6px 20px 4px;
+  padding: 5px 12px;
+  background: var(--teal-05);
+  border: 1px solid var(--teal-20);
+  border-radius: 40px;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--teal-60);
+  font-family: 'Inclusive Sans', sans-serif;
+  transition: background .2s;
+}
+.replay-pill:hover { background: var(--teal-20); }
+
+/* Overview summary text */
+.overview-summary {
+  font-family: 'Lora', serif;
+  font-size: 15px;
+  font-weight: 400;
+  font-style: italic;
+  color: var(--tx-s);
+  padding: 6px 20px 10px;
+  line-height: 1.6;
+}
+
+/* Update summary row */
+.update-summary-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 20px 10px;
+}
+.update-summary-text {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--teal-60);
+  font-family: 'Inclusive Sans', sans-serif;
+}
+
+/* ─── PULSATING DOT ─── */
+@keyframes pulse-dot {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.5); opacity: 0.5; }
+}
+.pulse-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--teal-60);
+  animation: pulse-dot 2s ease-in-out infinite;
+  display: inline-block;
+  flex-shrink: 0;
+}
+.pulse-dot-lg {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--teal-60);
+  animation: pulse-dot 2s ease-in-out infinite;
+  display: inline-block;
+  flex-shrink: 0;
+}
+.card-update-dot {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--teal-60);
+  animation: pulse-dot 2s ease-in-out infinite;
+}
+
+/* ─── DOMAIN GRID ─── */
+.domain-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  padding: 4px 16px 12px;
+}
+
+.domain-card {
+  background: var(--sand-2);
+  border: 1px solid var(--card-border);
+  border-radius: 20px;
+  padding: 16px 12px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  position: relative;
+  box-shadow: 0 2px 8px rgba(0,0,0,.06);
+  transition: transform .18s var(--ease-spring), box-shadow .18s var(--ease);
+  -webkit-tap-highlight-color: transparent;
+}
+.domain-card:active {
+  transform: scale(0.96);
+  box-shadow: 0 1px 4px rgba(0,0,0,.08);
+}
+
+.domain-plant {
+  width: 72px;
+  height: 72px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.domain-name {
+  font-family: 'Inclusive Sans', sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--brand);
+  text-align: center;
+  margin-top: 6px;
+}
+
+.domain-state {
+  font-family: 'Inclusive Sans', sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--tx-m);
+  text-align: center;
+  margin-top: 2px;
+}
+
+/* See what changed CTA */
+.see-changed-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 16px 16px;
+  padding: 12px 14px;
+  background: var(--teal-05);
+  border: 1px solid var(--teal-20);
+  border-radius: 14px;
+  cursor: pointer;
+  transition: background .2s;
+  -webkit-tap-highlight-color: transparent;
+}
+.see-changed-row:hover { background: #d4e8eb; }
+.see-changed-text {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--teal-60);
+  font-family: 'Inclusive Sans', sans-serif;
+  flex: 1;
+}
+.see-changed-arrow {
+  font-size: 16px;
+  color: var(--teal-60);
+}
+
+/* ─── SCREEN 2: DETAIL ─── */
+.screen-detail {
+  position: absolute;
+  inset: 0;
+  border-radius: 50px;
+  background: var(--sand-1);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  z-index: 2;
+  transform: translateX(100%);
+  transition: transform .4s var(--ease);
+  will-change: transform;
+}
+.screen-detail.open {
+  transform: translateX(0);
+}
+
+.detail-scroll {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 80px;
+}
+.detail-scroll::-webkit-scrollbar { display: none; }
+
+/* Detail status bar */
+.detail-status-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 24px 8px;
+  height: 58px;
+  flex-shrink: 0;
+  background: var(--sand-1);
+  position: sticky;
+  top: 0;
+  z-index: 50;
+}
+
+/* Back nav */
+.back-nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  padding: 4px 0;
+  font-family: 'Inclusive Sans', sans-serif;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--teal-60);
+  -webkit-tap-highlight-color: transparent;
+  text-decoration: none;
+  border: none;
+  background: none;
+}
+.back-nav:active { opacity: .7; }
+
+/* Detail content sections */
+.detail-content {
+  padding: 0 0 24px;
+}
+
+.detail-domain-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 20px 10px;
+}
+.detail-icon-wrap {
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.detail-domain-name {
+  font-family: 'Lora', serif;
+  font-size: 26px;
+  font-weight: 400;
+  color: var(--brand);
+  line-height: 1.15;
+}
+
+.detail-plant-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 10px 20px 16px;
+}
+.detail-plant-state {
+  font-family: 'Lora', serif;
+  font-size: 18px;
+  font-weight: 400;
+  color: var(--tx-s);
+  margin-top: 8px;
+}
+
+/* Insights card */
+.insights-card {
+  margin: 0 16px 16px;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid var(--card-border);
+  box-shadow: 0 2px 12px rgba(0,0,0,.07);
+}
+.insights-header {
+  background: var(--teal-60);
+  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.insights-header-text {
+  font-family: 'Inclusive Sans', sans-serif;
+  font-size: 10px;
+  font-weight: 700;
+  color: #fff;
+  letter-spacing: .6px;
+  text-transform: uppercase;
+}
+.insights-body {
+  background: #fff;
+  padding: 14px;
+}
+.insights-body p {
+  font-family: 'Inclusive Sans', sans-serif;
+  font-size: 13px;
+  color: #2f3a40;
+  line-height: 1.65;
+  margin-bottom: 10px;
+}
+.insights-body p:last-of-type { margin-bottom: 0; }
+.insights-rating {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--n-15);
+  font-family: 'Inclusive Sans', sans-serif;
+  font-size: 12px;
+  color: var(--tx-m);
+}
+.insights-rating button {
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 16px;
+  padding: 2px 4px;
+  border-radius: 6px;
+  transition: background .15s;
+}
+.insights-rating button:hover { background: var(--sand-0); }
+.insights-disclaimer {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 10px;
+  padding: 10px;
+  background: var(--teal-05);
+  border-radius: 8px;
+  font-family: 'Inclusive Sans', sans-serif;
+  font-size: 11px;
+  color: var(--tx-m);
+  line-height: 1.5;
+}
+.insights-disclaimer svg { flex-shrink: 0; margin-top: 1px; }
+
+/* What this means */
+.detail-section {
+  margin: 0 16px 16px;
+  padding: 14px;
+  background: var(--sand-2);
+  border-radius: 16px;
+  border: 1px solid var(--card-border);
+}
+.detail-section-headline {
+  font-family: 'Lora', serif;
+  font-size: 18px;
+  font-weight: 400;
+  color: var(--brand);
+  margin-bottom: 8px;
+}
+.detail-section-body {
+  font-family: 'Inclusive Sans', sans-serif;
+  font-size: 13px;
+  color: var(--tx-s);
+  line-height: 1.6;
+}
+
+/* Powered by */
+.powered-by-section {
+  margin: 0 16px 16px;
+}
+.powered-by-label {
+  font-family: 'Inclusive Sans', sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--tx-m);
+  letter-spacing: .5px;
+  text-transform: uppercase;
+  margin-bottom: 8px;
+}
+.source-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.source-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--card-border);
+  flex: 1;
+  min-width: 120px;
+}
+.source-chip-info { flex: 1; }
+.source-chip-name {
+  font-family: 'Inclusive Sans', sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--brand);
+}
+.source-chip-sub {
+  font-family: 'Inclusive Sans', sans-serif;
+  font-size: 11px;
+  color: var(--tx-m);
+  margin-top: 1px;
+}
+.source-chip-add {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1.5px solid var(--teal-60);
+  background: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--teal-60);
+  font-size: 16px;
+  line-height: 1;
+  flex-shrink: 0;
+  transition: background .15s;
+  font-family: 'Inclusive Sans', sans-serif;
+}
+.source-chip-add:hover { background: var(--teal-05); }
+
+/* Trend card */
+.trend-card {
+  margin: 0 16px 16px;
+  background: #fff;
+  border-radius: 16px;
+  border: 1px solid var(--card-border);
+  overflow: hidden;
+  box-shadow: 0 2px 8px rgba(0,0,0,.05);
+}
+.trend-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px 6px;
+}
+.trend-year {
+  font-family: 'Inclusive Sans', sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--brand);
+}
+.trend-nav-btns { display: flex; gap: 4px; }
+.trend-nav-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid var(--card-border);
+  background: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  color: var(--tx-m);
+  transition: background .15s;
+  font-family: 'Inclusive Sans', sans-serif;
+}
+.trend-nav-btn:hover { background: var(--sand-0); }
+.trend-graph-wrap {
+  padding: 4px 14px 10px;
+  overflow: hidden;
+}
+.trend-summary {
+  padding: 8px 14px 14px;
+  font-family: 'Inclusive Sans', sans-serif;
+  font-size: 12px;
+  color: var(--tx-m);
+  line-height: 1.5;
+  border-top: 1px solid var(--sand-0);
+}
+
+/* Activate actions */
+.activate-section {
+  margin: 0 16px 16px;
+}
+.activate-label {
+  font-family: 'Inclusive Sans', sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--tx-m);
+  letter-spacing: .5px;
+  text-transform: uppercase;
+  margin-bottom: 8px;
+}
+.activate-cards { display: flex; flex-direction: column; gap: 8px; }
+.activate-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--card-border);
+  cursor: pointer;
+  transition: transform .15s;
+  -webkit-tap-highlight-color: transparent;
+}
+.activate-card:active { transform: scale(0.98); }
+.activate-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: rgba(255,255,255,.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.activate-info { flex: 1; }
+.activate-title {
+  font-family: 'Inclusive Sans', sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--brand);
+}
+.activate-sub {
+  font-family: 'Inclusive Sans', sans-serif;
+  font-size: 11px;
+  color: var(--tx-m);
+  margin-top: 1px;
+}
+.activate-cta {
+  font-family: 'Inclusive Sans', sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--teal-60);
+}
+
+/* Cascade animation */
+.cascade-item {
+  opacity: 0;
+  transform: translateY(14px);
+  transition: opacity .3s var(--ease-enter), transform .3s var(--ease-enter);
+}
+.cascade-item.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* ─── INTRO OVERLAY ─── */
+.intro-overlay {
+  position: absolute;
+  inset: 0;
+  border-radius: 50px;
+  background: linear-gradient(160deg, #0c3b4a 0%, #0d4f61 50%, #0b3345 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  z-index: 200;
+  overflow: hidden;
+  transition: opacity .5s var(--ease);
+}
+.intro-overlay.hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.orbit-stage {
+  position: absolute;
+  top: 44%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 280px;
+  height: 280px;
+  pointer-events: none;
+}
+
+.orbit-center {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  background: rgba(255,255,255,.12);
+  border: 1px solid rgba(255,255,255,.2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+@keyframes orbit-chip {
+  from { transform: rotate(var(--orbit-start)) translateX(var(--orbit-r)) rotate(calc(-1 * var(--orbit-start))); }
+  to   { transform: rotate(calc(var(--orbit-start) + 360deg)) translateX(var(--orbit-r)) rotate(calc(-1 * (var(--orbit-start) + 360deg))); }
+}
+
+.orbit-chip {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  margin-top: -18px;
+  margin-left: -18px;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  border: 1.5px solid rgba(255,255,255,.25);
+  animation: orbit-chip 8s linear infinite;
+  box-shadow: 0 2px 8px rgba(0,0,0,.3);
+}
+
+.orbit-chip:nth-child(3) { --orbit-start: 0deg;   --orbit-r: 110px; background: rgba(235,86,29,.7);  animation-delay: 0s; }
+.orbit-chip:nth-child(4) { --orbit-start: 60deg;  --orbit-r: 110px; background: rgba(0,122,132,.7); animation-delay: -1.33s; }
+.orbit-chip:nth-child(5) { --orbit-start: 120deg; --orbit-r: 110px; background: rgba(96,105,168,.7); animation-delay: -2.67s; }
+.orbit-chip:nth-child(6) { --orbit-start: 180deg; --orbit-r: 110px; background: rgba(8,132,99,.7);  animation-delay: -4s; }
+.orbit-chip:nth-child(7) { --orbit-start: 240deg; --orbit-r: 110px; background: rgba(75,160,57,.7); animation-delay: -5.33s; }
+.orbit-chip:nth-child(8) { --orbit-start: 300deg; --orbit-r: 110px; background: rgba(129,142,206,.7); animation-delay: -6.67s; }
+
+.orbit-ring {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 220px;
+  height: 140px;
+  margin-top: -70px;
+  margin-left: -110px;
+  border: 1px dashed rgba(255,255,255,.12);
+  border-radius: 50%;
+}
+
+.intro-narration {
+  position: relative;
+  width: 100%;
+  padding: 40px 28px 48px;
+  z-index: 10;
+  background: linear-gradient(to top, rgba(12,59,74,1) 60%, transparent);
+  text-align: left;
+}
+.narration-text {
+  font-family: 'Lora', serif;
+  font-size: 20px;
+  font-weight: 400;
+  color: rgba(255,255,255,.95);
+  line-height: 1.45;
+  min-height: 80px;
+  letter-spacing: -.1px;
+}
+.narration-word {
+  opacity: 0;
+  transition: opacity .2s ease;
+  display: inline;
+}
+.narration-word.show { opacity: 1; }
+
+.intro-progress {
+  display: flex;
+  gap: 5px;
+  margin-top: 16px;
+  margin-bottom: 16px;
+}
+.progress-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgba(255,255,255,.25);
+  transition: background .3s;
+}
+.progress-dot.active { background: rgba(255,255,255,.85); }
+
+.intro-skip {
+  padding: 11px 28px;
+  background: rgba(255,255,255,.12);
+  border: 1px solid rgba(255,255,255,.2);
+  border-radius: 40px;
+  color: rgba(255,255,255,.8);
+  font-family: 'Inclusive Sans', sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  width: 100%;
+  transition: background .2s;
+}
+.intro-skip:hover { background: rgba(255,255,255,.18); }
+</style>
+</head>
+<body>
+
+<!-- Scenario switcher -->
+<div class="scenario-bar" id="scenarioBar">
+  <button class="scenario-btn" data-scenario="none" onclick="setScenario('none')">No data</button>
+  <button class="scenario-btn active" data-scenario="some" onclick="setScenario('some')">Some data</button>
+</div>
+
+<!-- Phone shell -->
+<div class="phone-shell" id="phoneShell">
+  <div class="dynamic-island"></div>
+  <div class="home-indicator"></div>
+
+  <div class="screens-container">
+
+    <!-- SCREEN 1: OVERVIEW -->
+    <div class="screen-overview" id="screenOverview">
+      <div class="status-bar">
+        <span class="status-time">9:41</span>
+        <div class="status-icons">
+          <svg width="17" height="12" viewBox="0 0 17 12" fill="currentColor">
+            <rect x="0" y="3" width="3" height="9" rx="1" opacity=".4"/>
+            <rect x="4.5" y="2" width="3" height="10" rx="1" opacity=".6"/>
+            <rect x="9" y="1" width="3" height="11" rx="1" opacity=".8"/>
+            <rect x="13.5" y="0" width="3" height="12" rx="1"/>
+          </svg>
+          <svg width="16" height="12" viewBox="0 0 24 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <path d="M1 6C5.5 4 9.5 4 12 8C14.5 4 18.5 4 23 6"/>
+            <path d="M5 10C7.5 8 10 8 12 11C14 8 16.5 8 19 10"/>
+            <circle cx="12" cy="13" r="2" fill="currentColor" stroke="none"/>
+          </svg>
+          <svg width="25" height="12" viewBox="0 0 25 12" fill="none">
+            <rect x=".5" y=".5" width="21" height="11" rx="3.5" stroke="currentColor" stroke-opacity=".35"/>
+            <rect x="2" y="2" width="16" height="8" rx="2" fill="currentColor"/>
+            <path d="M23 4.5v3a1.5 1.5 0 000-3z" fill="currentColor" opacity=".4"/>
+          </svg>
+        </div>
+      </div>
+
+      <div class="overview-scroll" id="overviewScroll">
+        <div class="overview-header">
+          <h1 class="overview-title">Your Wellness<br>Snapshot</h1>
+          <button class="close-btn" aria-label="Close">
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <line x1="1" y1="1" x2="13" y2="13"/>
+              <line x1="13" y1="1" x2="1" y2="13"/>
+            </svg>
+          </button>
+        </div>
+
+        <button class="replay-pill" id="replayBtn" onclick="try{localStorage.removeItem('wf_intro_seen');}catch(e){}showIntro()">
+          <svg width="10" height="10" viewBox="0 0 10 10" fill="currentColor"><polygon points="3,1 9,5 3,9"/></svg>
+          What is this?
+        </button>
+
+        <p class="overview-summary ov-reveal" id="overviewSummary" style="opacity:0;transform:translateY(8px);"></p>
+
+        <div class="update-summary-row ov-reveal" id="updateSummaryRow" style="opacity:0;transform:translateY(8px);">
+          <span class="pulse-dot-lg"></span>
+          <span class="update-summary-text" id="updateSummaryText"></span>
+        </div>
+
+        <div class="domain-grid ov-reveal" id="domainGrid" style="opacity:0;transform:translateY(12px);"></div>
+
+        <!-- Full empty state — shown when all domains have no data -->
+        <div id="overviewEmptyState" class="ov-reveal" style="opacity:0;transform:translateY(12px);display:none;padding:0 16px 24px;">
+          <div style="background:var(--sand-2);border:1px solid var(--card-border);border-radius:24px;padding:24px 20px;text-align:center;">
+            <div style="font-size:40px;margin-bottom:12px;">🌱</div>
+            <div style="font-family:'Lora',serif;font-size:20px;font-weight:400;color:var(--brand);margin-bottom:8px;">Your snapshot is taking root.</div>
+            <div style="font-size:13px;color:var(--tx-m);line-height:1.6;margin-bottom:20px;">Start with any of the activities below. Every session, reflection, and check-in helps us build a more accurate picture of your wellbeing.</div>
+            <div style="display:flex;flex-direction:column;gap:10px;text-align:left;">
+              <div class="empty-action-row" onclick="void(0)" style="display:flex;align-items:center;gap:12px;background:var(--teal-05);border:1px solid var(--teal-20);border-radius:14px;padding:12px 14px;cursor:pointer;">
+                <div style="width:36px;height:36px;border-radius:10px;background:var(--teal-60);display:flex;align-items:center;justify-content:center;flex-shrink:0;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></div>
+                <div style="flex:1;"><div style="font-size:13px;font-weight:700;color:var(--brand);">Schedule a session</div><div style="font-size:11px;color:var(--tx-s);">Sessions are your strongest data source</div></div>
+                <span style="font-size:13px;font-weight:700;color:var(--teal-60);">Book →</span>
+              </div>
+              <div class="empty-action-row" onclick="void(0)" style="display:flex;align-items:center;gap:12px;background:#fef9c3;border:1px solid #f0e090;border-radius:14px;padding:12px 14px;cursor:pointer;">
+                <div style="width:36px;height:36px;border-radius:10px;background:#d4a200;display:flex;align-items:center;justify-content:center;flex-shrink:0;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg></div>
+                <div style="flex:1;"><div style="font-size:13px;font-weight:700;color:var(--brand);">Log your mood</div><div style="font-size:11px;color:var(--tx-s);">A quick daily check-in</div></div>
+                <span style="font-size:13px;font-weight:700;color:#92670e;">Log →</span>
+              </div>
+              <div class="empty-action-row" onclick="void(0)" style="display:flex;align-items:center;gap:12px;background:#E5F0F1;border:1px solid var(--teal-20);border-radius:14px;padding:12px 14px;cursor:pointer;">
+                <div style="width:36px;height:36px;border-radius:10px;background:var(--teal-60);display:flex;align-items:center;justify-content:center;flex-shrink:0;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4z"/></svg></div>
+                <div style="flex:1;"><div style="font-size:13px;font-weight:700;color:var(--brand);">Write a reflection</div><div style="font-size:11px;color:var(--tx-s);">Free-form, any length, no prompts</div></div>
+                <span style="font-size:13px;font-weight:700;color:var(--teal-60);">Write →</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="see-changed-row ov-reveal" id="seeChangedRow" style="opacity:0;transform:translateY(8px);">
+          <span class="pulse-dot"></span>
+          <span class="see-changed-text">See what's new across your domains</span>
+          <span class="see-changed-arrow">→</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- SCREEN 2: DETAIL -->
+    <div class="screen-detail" id="screenDetail">
+      <div class="detail-status-bar">
+        <button class="back-nav" onclick="closeDetail()">
+          <svg width="9" height="15" viewBox="0 0 9 15" fill="none" stroke="#007a84" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="8,1 2,7.5 8,14"/>
+          </svg>
+          Your Snapshot
+        </button>
+        <div class="status-icons" style="color:var(--brand)">
+          <svg width="17" height="12" viewBox="0 0 17 12" fill="currentColor">
+            <rect x="0" y="3" width="3" height="9" rx="1" opacity=".4"/>
+            <rect x="4.5" y="2" width="3" height="10" rx="1" opacity=".6"/>
+            <rect x="9" y="1" width="3" height="11" rx="1" opacity=".8"/>
+            <rect x="13.5" y="0" width="3" height="12" rx="1"/>
+          </svg>
+          <svg width="25" height="12" viewBox="0 0 25 12" fill="none">
+            <rect x=".5" y=".5" width="21" height="11" rx="3.5" stroke="currentColor" stroke-opacity=".35"/>
+            <rect x="2" y="2" width="16" height="8" rx="2" fill="currentColor"/>
+            <path d="M23 4.5v3a1.5 1.5 0 000-3z" fill="currentColor" opacity=".4"/>
+          </svg>
+        </div>
+      </div>
+      <div class="detail-scroll" id="detailScroll">
+        <div class="detail-content" id="detailContent"></div>
+      </div>
+    </div>
+
+    <!-- INTRO OVERLAY -->
+    <div class="intro-overlay" id="introOverlay">
+      <div class="orbit-stage">
+        <div class="orbit-ring"></div>
+        <div class="orbit-center">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,.8)" stroke-width="1.5" stroke-linecap="round">
+            <path d="M12 2L2 7l10 5 10-5-10-5z"/>
+            <path d="M2 17l10 5 10-5"/>
+            <path d="M2 12l10 5 10-5"/>
+          </svg>
+        </div>
+        <div class="orbit-chip">❤️</div>
+        <div class="orbit-chip">🧠</div>
+        <div class="orbit-chip">👥</div>
+        <div class="orbit-chip">⚡</div>
+        <div class="orbit-chip">🌿</div>
+        <div class="orbit-chip">✨</div>
+      </div>
+
+      <div class="intro-narration">
+        <div class="narration-text" id="narrationText"></div>
+        <div class="intro-progress" id="introProgress"></div>
+        <button class="intro-skip" onclick="skipIntro()">Get started</button>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+// ─── DATA ─────────────────────────────────────────────────────────────────
+
+var DOMAIN_DATA = [
+  { name:'Emotional', color:'#EB561D', iconBg:'#fae1cd',
+    desc:"How well you're managing stress, processing feelings, and bouncing back from hard moments.",
+    sources:[{name:'Sessions',sub:'Therapy transcripts',bg:'#e8f5f2'},{name:'Mood logs',sub:'Daily check-ins',bg:'#fef9c3'},{name:'Claims',sub:'Diagnosis codes',bg:'#f2f2f2'}],
+    activates:['sessions','mood','journal','coach'] },
+  { name:'Cognitive', color:'#007A84', iconBg:'#d7e9eb',
+    desc:"How sharp and clear your mind feels — focus, memory, and decision-making.",
+    sources:[{name:'Sessions',sub:'Cognitive patterns',bg:'#e8f5f2'},{name:'Reflections',sub:'Journal entries',bg:'#E5F0F1'}],
+    activates:['sessions','journal','coach'] },
+  { name:'Social', color:'#6069A8', iconBg:'#DFE1EF',
+    desc:"The quality of your connections — relationships, belonging, and how supported you feel.",
+    sources:[{name:'Sessions',sub:'Relationship patterns',bg:'#e8f5f2'},{name:'Reflections',sub:'Journal entries',bg:'#E5F0F1'}],
+    activates:['sessions','journal','coach'] },
+  { name:'Physical', color:'#088463', iconBg:'#E7F3F0',
+    desc:"How your body is showing up for your mental health — sleep, energy, and movement.",
+    sources:[{name:'Sessions',sub:'Physical patterns',bg:'#e8f5f2'},{name:'Mood logs',sub:'Energy check-ins',bg:'#fef9c3'}],
+    activates:['sessions','mood','journal'] },
+  { name:'Environmental', color:'#4BA039', iconBg:'#E0ECD9',
+    desc:"The world around you — work, home, finances — and how it's all affecting you.",
+    sources:[{name:'Sessions',sub:'Life context',bg:'#e8f5f2'}],
+    activates:['sessions','journal','coach'] },
+  { name:'Spiritual', color:'#818ECE', iconBg:'#E7E9F4',
+    desc:"Your sense of meaning, purpose, and alignment with what matters most to you.",
+    sources:[{name:'Sessions',sub:'Meaning themes',bg:'#e8f5f2'},{name:'Reflections',sub:'Purpose writing',bg:'#E5F0F1'}],
+    activates:['sessions','journal','coach'] },
+];
+
+var SCENARIOS = {
+  none: { states:[0,0,0,0,0,0], newFlags:[false,false,false,false,false,false] },
+  some: { states:[2,1,1,2,1,0], newFlags:[true,false,false,true,true,false] }
+};
+
+var STATE_META = [
+  {name:'Needs more insights', short:'No data yet'},
+  {name:'Emerging',   short:'Emerging'},
+  {name:'Growing',    short:'Growing'},
+  {name:'Thriving',   short:'Thriving'},
+  {name:'Flourishing',short:'Flourishing'},
+];
+
+var DOMAIN_ICONS = [
+  '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M10 17s-7-4.5-7-9a4 4 0 0 1 7-2.7A4 4 0 0 1 17 8c0 4.5-7 9-7 9z"/></svg>',
+  '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M10 18c-4.4 0-8-3.6-8-8s3.6-8 8-8 8 3.6 8 8-3.6 8-8 8z"/><circle cx="10" cy="10" r="3"/></svg>',
+  '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="7" cy="7" r="3"/><circle cx="14" cy="7" r="3"/><path d="M2 17c0-3.3 2.2-5 5-5h6c2.8 0 5 1.7 5 5"/></svg>',
+  '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 14H5a2 2 0 0 1-2-2V5h14v7a2 2 0 0 1-2 2h-1"/><path d="M10 14v4M7 18h6"/><path d="M8 5V3M12 5V3"/></svg>',
+  '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10" cy="10" r="8"/><ellipse cx="10" cy="10" rx="3" ry="8"/><line x1="2" y1="10" x2="18" y2="10"/></svg>',
+  '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><polygon points="10,2 12.4,7.5 18.5,8.2 14,12.3 15.3,18.3 10,15.3 4.7,18.3 6,12.3 1.5,8.2 7.6,7.5"/></svg>',
+];
+
+var DOMAIN_OVERVIEWS = [
+  ["Start completing some of the activities below to begin seeing your wellness picture take shape.",
+   "Your reflections show you're beginning to name what you're feeling — that takes courage when things are heavy.",
+   "Two months in, your sessions reveal a recurring theme: the weight of work stress is sitting heavily on your mood. You're identifying it more clearly, which is real progress.",
+   "You've been carrying a lot — the depression and the pressure at work have been tangled together. Your recent sessions show you're starting to separate them, and that's significant.",
+   "Your emotional self-awareness has deepened meaningfully."],
+  ["Start completing some of the activities below to begin seeing your wellness picture take shape.",
+   "There are early signs you're noticing when your focus slips — awareness is the first step to working with it.",
+   "Your sessions point to something familiar: when depression is active, the mental clarity just isn't there. Tasks that used to feel simple are taking more out of you right now.",
+   "The brain fog you've been describing in sessions is real and connected — stress depletes the same resources you need to think clearly.",
+   "Your cognitive engagement has steadied."],
+  ["Start completing some of the activities below to begin seeing your wellness picture take shape.",
+   "You've mentioned feeling more withdrawn lately. That's common when energy is low — it doesn't mean your relationships are lost.",
+   "Your sessions reflect a quiet pulling back from people. Work stress has left little space for connection, and depression makes reaching out feel harder than it should.",
+   "There are small signs of reconnection showing up. A conversation here, a check-in there.",
+   "Your social connections appear to be a genuine source of support right now."],
+  ["Start completing some of the activities below to begin seeing your wellness picture take shape.",
+   "Sleep and energy have come up in your reflections — your body is feeling the weight of what's been going on.",
+   "Your self-care routine is beginning to take shape. Even small, inconsistent effort with movement and sleep is more than you were doing two months ago.",
+   "Your physical habits are one of the brighter threads in your picture right now. You've been more consistent than you give yourself credit for.",
+   "Your physical wellbeing is a genuine strength right now."],
+  ["Start completing some of the activities below to begin seeing your wellness picture take shape.",
+   "Work has come up repeatedly — it's clear your environment is a significant source of what you're carrying right now.",
+   "The picture here is complicated. Work stress is a consistent thread across your sessions — it's not just stressful, it's affecting your sense of safety and control day to day.",
+   "You've been naming the work situation more directly in recent sessions. Recognising the environment as the source — not a personal failing — is an important shift.",
+   "Your relationship with your environment has clarified."],
+  ["Start completing some of the activities below to begin seeing your wellness picture take shape.",
+   "Meaning and purpose haven't come up much yet — that often happens when survival mode is taking most of your energy.",
+   "When depression is active, it has a way of muffling the things that usually feel meaningful.",
+   "There are quiet signs of reconnection with what matters to you.",
+   "Your sense of meaning appears to be a stabilising force."],
+];
+
+var ACTIVATE_ACTIONS = {
+  sessions: { title:'Schedule a session', sub:'Start your therapy journey by scheduling with a provider', bg:'#E7F3F0', cta:'Book →', icon:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#088463" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>' },
+  mood:     { title:'Log your mood',      sub:"A quick daily check-in on how you're feeling",           bg:'#fef9c3', cta:'Log →',  icon:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#92670e" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>' },
+  journal:  { title:'Write a reflection', sub:'Free-form, any length, no prompts',                     bg:'#E5F0F1', cta:'Write →', icon:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#007a84" stroke-width="2" stroke-linecap="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4z"/></svg>' },
+  coach:    { title:'Chat with AI Coach', sub:"Have a conversation about what's on your mind",          bg:'#fae1cd', cta:'Chat →', icon:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#EB561D" stroke-width="2" stroke-linecap="round"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>' },
+};
+
+var NARRATION_LINES = [
+  "Your wellness is made up of six interconnected domains — each one reflects a different part of your life.",
+  "We draw from your sessions, mood logs, and reflections to build a picture over time.",
+  "No scores or grades — just patterns, trends, and insights to help you and your provider work together.",
+  "Tap any domain to explore what's showing up for you right now.",
+];
+
+// ─── PLANT SVGs ──────────────────────────────────────────────────────────
+
+function getPlantSVG(stateIdx, w, h) {
+  var plants = [
+    '<ellipse cx="60" cy="96" rx="18" ry="7" fill="#c4a882" opacity=".4"/><ellipse cx="60" cy="88" rx="12" ry="17" fill="#b8936a"/><ellipse cx="60" cy="84" rx="9" ry="12" fill="#c9a87a"/><ellipse cx="60" cy="80" rx="6" ry="8" fill="#d4b48a" opacity=".8"/><path d="M60 86 C60 68 68 52 80 44" stroke="#5d8a3c" stroke-width="2" stroke-linecap="round" stroke-dasharray="3.5 4" fill="none" opacity=".45"/>',
+    '<path d="M42 95 L48 110 L72 110 L78 95 Z" fill="#c4a882" opacity=".8"/><rect x="38" y="90" width="44" height="8" rx="4" fill="#b8936a"/><path d="M60 90 L60 68" stroke="#5d8a3c" stroke-width="3" stroke-linecap="round"/><path d="M60 72 C55 64 46 64 47 72 C48 78 58 78 60 72Z" fill="#8cc152"/><path d="M60 72 C65 64 74 64 73 72 C72 78 62 78 60 72Z" fill="#a0d468"/><ellipse cx="60" cy="66" rx="5" ry="7" fill="#b2e56b"/>',
+    '<path d="M42 95 L48 110 L72 110 L78 95 Z" fill="#c4a882" opacity=".8"/><rect x="38" y="90" width="44" height="8" rx="4" fill="#b8936a"/><path d="M60 90 L60 52" stroke="#4a8c2a" stroke-width="3" stroke-linecap="round"/><path d="M60 72 C48 68 40 56 46 50 C51 45 61 60 60 72Z" fill="#8cc152"/><path d="M60 65 C72 60 82 50 78 44 C74 38 62 54 60 65Z" fill="#a0d468"/><path d="M60 56 C55 50 50 44 54 40 C57 37 62 48 60 56Z" fill="#b2e56b"/><path d="M60 56 C65 50 70 44 66 40 C63 37 58 48 60 56Z" fill="#c3f185"/>',
+    '<path d="M42 95 L48 110 L72 110 L78 95 Z" fill="#c4a882" opacity=".8"/><rect x="38" y="90" width="44" height="8" rx="4" fill="#b8936a"/><path d="M60 90 L60 38" stroke="#3d7a20" stroke-width="3.5" stroke-linecap="round"/><path d="M60 78 C44 74 32 58 40 48 C46 40 60 62 60 78Z" fill="#6aaa2e"/><path d="M60 70 C76 66 88 52 82 42 C77 33 60 58 60 70Z" fill="#8cc152"/><path d="M60 60 C46 55 36 42 44 34 C50 27 62 50 60 60Z" fill="#a0d468"/><path d="M60 55 C74 50 84 38 78 30 C73 23 60 46 60 55Z" fill="#b2e56b"/><path d="M60 45 C52 38 48 28 54 24 C59 20 63 38 60 45Z" fill="#c3f185"/><path d="M60 45 C68 38 72 28 66 24 C61 20 57 38 60 45Z" fill="#d4f7a0"/>',
+    '<path d="M42 95 L48 110 L72 110 L78 95 Z" fill="#c4a882" opacity=".8"/><rect x="38" y="90" width="44" height="8" rx="4" fill="#b8936a"/><path d="M60 90 L60 34" stroke="#2d6e14" stroke-width="3.5" stroke-linecap="round"/><path d="M60 78 C42 74 28 56 38 44 C45 35 60 60 60 78Z" fill="#5a9e20"/><path d="M60 70 C78 66 92 50 84 38 C78 28 60 56 60 70Z" fill="#7ab83a"/><path d="M60 60 C44 55 32 40 42 30 C49 22 62 48 60 60Z" fill="#8cc152"/><path d="M60 55 C76 50 88 36 80 26 C74 18 60 44 60 55Z" fill="#a0d468"/><path d="M60 44 C50 37 46 26 53 22 C58 18 63 36 60 44Z" fill="#b2e56b"/><path d="M60 44 C70 37 74 26 67 22 C62 18 57 36 60 44Z" fill="#c3f185"/><g transform="translate(34,32)"><circle cx="0" cy="0" r="5" fill="#f9a8d4"/><circle cx="6" cy="-4" r="4" fill="#fbb7d8"/><circle cx="6" cy="4" r="4" fill="#f9a8d4"/><circle cx="-1" cy="-6" r="4" fill="#fbb7d8"/><circle cx="2" cy="0" r="3" fill="#fde68a"/></g><g transform="translate(84,28)"><circle cx="0" cy="0" r="4.5" fill="#a5f3d0"/><circle cx="-5" cy="-3" r="3.5" fill="#6ee7b7"/><circle cx="-5" cy="3" r="3.5" fill="#a5f3d0"/><circle cx="1" cy="-5" r="3.5" fill="#6ee7b7"/><circle cx="1" cy="0" r="2.5" fill="#fde68a"/></g><g transform="translate(60,16)"><circle cx="0" cy="0" r="5" fill="#c4b5fd"/><circle cx="5" cy="-4" r="4" fill="#ddd6fe"/><circle cx="-5" cy="-4" r="4" fill="#c4b5fd"/><circle cx="5" cy="4" r="4" fill="#ddd6fe"/><circle cx="-5" cy="4" r="4" fill="#c4b5fd"/><circle cx="0" cy="0" r="3" fill="#fde68a"/></g>',
+  ];
+  var idx = Math.min(stateIdx, 4);
+  return '<svg viewBox="0 0 120 120" width="' + w + '" height="' + h + '">' + plants[idx] + '</svg>';
+}
+
+// ─── SCENARIO STATE ───────────────────────────────────────────────────────
+
+var currentScenario = 'some';
+var currentStates = SCENARIOS.some.states.slice();
+var currentNewFlags = SCENARIOS.some.newFlags.slice();
+
+function applyScenario(scenario) {
+  currentScenario = scenario;
+  currentStates = SCENARIOS[scenario].states.slice();
+  currentNewFlags = SCENARIOS[scenario].newFlags.slice();
+}
+
+// ─── OVERVIEW RENDERING ───────────────────────────────────────────────────
+
+function renderOverview() {
+  var hasAnyNew = currentNewFlags.some(function(f){ return f; });
+  var newCount = currentNewFlags.filter(function(f){ return f; }).length;
+
+  var summaryEl = document.getElementById('overviewSummary');
+  if (currentScenario === 'none') {
+    summaryEl.textContent = "Your snapshot is just getting started. Complete a few activities below to begin seeing your wellness picture take shape.";
+  } else {
+    summaryEl.textContent = "You've been doing meaningful work across several areas. Your emotional and physical patterns are building steadily — and your sessions are showing up in the data.";
+  }
+
+  var updateRow = document.getElementById('updateSummaryRow');
+  var updateText = document.getElementById('updateSummaryText');
+  if (hasAnyNew) {
+    updateRow.style.display = 'flex';
+    updateText.textContent = newCount + ' domain' + (newCount > 1 ? 's' : '') + ' updated this week';
+  } else {
+    updateRow.style.display = 'none';
+  }
+
+  var seeChanged = document.getElementById('seeChangedRow');
+  if (hasAnyNew) {
+    seeChanged.style.display = 'flex';
+    var firstNew = currentNewFlags.indexOf(true);
+    seeChanged.onclick = function(){ openDetail(firstNew >= 0 ? firstNew : 0); };
+  } else {
+    seeChanged.style.display = 'none';
+  }
+
+  // Full empty state when all domains have no data
+  var allEmpty = currentStates.every(function(s){ return s === 0; });
+  var emptyState = document.getElementById('overviewEmptyState');
+  if (emptyState) emptyState.style.display = allEmpty ? 'block' : 'none';
+
+  var grid = document.getElementById('domainGrid');
+  grid.style.display = allEmpty ? 'none' : 'grid';
+  grid.innerHTML = '';
+  for (var i = 0; i < DOMAIN_DATA.length; i++) {
+    (function(idx) {
+      var domain = DOMAIN_DATA[idx];
+      var si = currentStates[idx];
+      var isNew = currentNewFlags[idx];
+      var stateShort = STATE_META[si] ? STATE_META[si].short : 'No data yet';
+
+      var card = document.createElement('div');
+      card.className = 'domain-card';
+      card.setAttribute('role', 'button');
+      card.setAttribute('tabindex', '0');
+      card.setAttribute('aria-label', domain.name + ' — ' + stateShort);
+      card.innerHTML =
+        (isNew ? '<div class="card-update-dot"></div>' : '') +
+        '<div class="domain-plant">' + getPlantSVG(si, 72, 72) + '</div>' +
+        '<div class="domain-name">' + domain.name + '</div>' +
+        '<div class="domain-state">' + stateShort + '</div>';
+
+      card.addEventListener('click', function(){ openDetail(idx); });
+      card.addEventListener('keydown', function(e){
+        if (e.key === 'Enter' || e.key === ' ') openDetail(idx);
+      });
+      grid.appendChild(card);
+    })(i);
+  }
+}
+
+// ─── DETAIL SCREEN ────────────────────────────────────────────────────────
+
+var currentDetailIdx = -1;
+
+function openDetail(idx) {
+  currentDetailIdx = idx;
+  renderDetail(idx);
+
+  var detail = document.getElementById('screenDetail');
+  var overview = document.getElementById('screenOverview');
+  detail.classList.add('open');
+  overview.classList.add('pushed');
+  document.getElementById('detailScroll').scrollTop = 0;
+
+  setTimeout(function() {
+    var items = detail.querySelectorAll('.cascade-item');
+    for (var i = 0; i < items.length; i++) {
+      (function(el, delay) {
+        setTimeout(function(){ el.classList.add('visible'); }, delay);
+      })(items[i], i * 100);
+    }
+  }, 80);
+}
+
+function closeDetail() {
+  var detail = document.getElementById('screenDetail');
+  var overview = document.getElementById('screenOverview');
+  detail.classList.remove('open');
+  overview.classList.remove('pushed');
+  setTimeout(function() {
+    var items = detail.querySelectorAll('.cascade-item');
+    for (var i = 0; i < items.length; i++) {
+      items[i].classList.remove('visible');
+    }
+  }, 420);
+}
+
+function renderDetail(idx) {
+  var domain = DOMAIN_DATA[idx];
+  var si = currentStates[idx];
+  var stateName = STATE_META[si] ? STATE_META[si].name : 'Needs more insights';
+  var overviewText = DOMAIN_OVERVIEWS[idx][si] || DOMAIN_OVERVIEWS[idx][0];
+  var isNoData = si === 0;
+  var trendValues = generateTrend(si);
+  var months = ['Feb','Mar','Apr','May','Jun'];
+
+  var activateHTML = '';
+  if (isNoData) {
+    var acards = '';
+    for (var k = 0; k < domain.activates.length; k++) {
+      var key = domain.activates[k];
+      var a = ACTIVATE_ACTIONS[key];
+      acards += '<div class="activate-card" style="background:' + a.bg + '">' +
+        '<div class="activate-icon">' + a.icon + '</div>' +
+        '<div class="activate-info">' +
+          '<div class="activate-title">' + a.title + '</div>' +
+          '<div class="activate-sub">' + a.sub + '</div>' +
+        '</div>' +
+        '<div class="activate-cta">' + a.cta + '</div>' +
+      '</div>';
+    }
+    activateHTML = '<div class="cascade-item activate-section" style="margin-top:16px">' +
+      '<div class="activate-label" style="font-family:\'Lora\',serif;font-size:17px;font-weight:400;color:var(--brand);margin-bottom:6px;">Start building your ' + domain.name.toLowerCase() + ' insights.</div>' +
+      '<div style="font-size:13px;color:var(--tx-m);line-height:1.55;margin-bottom:14px;">Completing any of the following will help us better read your <strong style="color:var(--brand)">' + domain.name.toLowerCase() + ' wellness</strong>.</div>' +
+      '<div class="activate-cards">' + acards + '</div>' +
+    '</div>';
+  }
+
+  var sourceChips = '';
+  for (var s = 0; s < domain.sources.length; s++) {
+    var src = domain.sources[s];
+    sourceChips += '<div class="source-chip" style="background:' + src.bg + '">' +
+      '<div class="source-chip-info">' +
+        '<div class="source-chip-name">' + src.name + '</div>' +
+        '<div class="source-chip-sub">' + src.sub + '</div>' +
+      '</div>' +
+      '<button class="source-chip-add" aria-label="Add ' + src.name + '">+</button>' +
+    '</div>';
+  }
+
+  var extraInsights = isNoData ? '' :
+    '<p>These patterns are drawn from your recent sessions and check-ins. They reflect what\'s actually showing up in your data — not a prediction about where you\'ll land.</p>' +
+    '<p>Your provider can help you explore what\'s behind these themes and how to work with them.</p>';
+
+  var trendSummaryText = getTrendSummary(trendValues, months, stateName);
+
+  var html =
+    '<div class="cascade-item detail-domain-header">' +
+      '<div class="detail-icon-wrap" style="background:' + domain.iconBg + '">' +
+        '<div style="width:28px;height:28px;color:' + domain.color + '">' + DOMAIN_ICONS[idx] + '</div>' +
+      '</div>' +
+      '<h2 class="detail-domain-name">' + domain.name + '</h2>' +
+    '</div>' +
+
+    '<div class="cascade-item detail-plant-center">' +
+      getPlantSVG(si, 80, 80) +
+      '<div class="detail-plant-state">' + stateName + '</div>' +
+    '</div>' +
+
+    '<div class="cascade-item insights-card">' +
+      '<div class="insights-header">' +
+        '<svg width="12" height="12" viewBox="0 0 12 12" fill="white"><path d="M6 0l1.5 3.5L11 4.5 8.5 7l.6 3.5L6 9l-3.1 1.5.6-3.5L1 4.5l3.5-1L6 0z"/></svg>' +
+        '<span class="insights-header-text">Your ' + domain.name + ' Wellness Insights</span>' +
+      '</div>' +
+      '<div class="insights-body">' +
+        '<p>' + overviewText + '</p>' +
+        extraInsights +
+        '<div class="insights-rating">' +
+          '<span>Rate this insight</span>' +
+          '<button aria-label="Helpful">&#128077;</button>' +
+          '<button aria-label="Not helpful">&#128078;</button>' +
+        '</div>' +
+        '<div class="insights-disclaimer">' +
+          '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#5e666b" stroke-width="2" stroke-linecap="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>' +
+          '<span>Insights are generated from clinician-developed tools. This is not a clinical diagnosis and is not intended as a substitute for professional care.</span>' +
+        '</div>' +
+      '</div>' +
+    '</div>' +
+
+    '<div class="cascade-item detail-section">' +
+      '<div class="detail-section-headline">What this means</div>' +
+      '<div class="detail-section-body">' + domain.desc + '</div>' +
+    '</div>' +
+
+    '<div class="cascade-item powered-by-section">' +
+      '<div class="powered-by-label">Domain powered by</div>' +
+      '<div class="source-chips">' + sourceChips + '</div>' +
+    '</div>' +
+
+    '<div class="cascade-item trend-card" style="margin-top:16px">' +
+      '<div class="trend-nav">' +
+        '<span class="trend-year">Monthly Trend &middot; 2026</span>' +
+        '<div class="trend-nav-btns">' +
+          '<button class="trend-nav-btn" aria-label="Previous">&#8249;</button>' +
+          '<button class="trend-nav-btn" aria-label="Next">&#8250;</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="trend-graph-wrap">' + buildTrendSVG(trendValues, months, domain.color) + '</div>' +
+      '<div class="trend-summary">' + trendSummaryText + '</div>' +
+    '</div>' +
+
+    activateHTML;
+
+  document.getElementById('detailContent').innerHTML = html;
+}
+
+// ─── TREND CHART ──────────────────────────────────────────────────────────
+
+function generateTrend(si) {
+  var bases = [
+    [0.05, 0.08, 0.12, 0.07, 0.10],
+    [0.22, 0.30, 0.35, 0.48, 0.58],
+    [0.42, 0.50, 0.55, 0.63, 0.70],
+    [0.60, 0.65, 0.72, 0.76, 0.82],
+    [0.75, 0.80, 0.84, 0.88, 0.92],
+  ];
+  var base = bases[Math.min(si, 4)];
+  return base.map(function(v){ return Math.max(0, Math.min(1, v + (Math.random() * 0.06 - 0.03))); });
+}
+
+function buildTrendSVG(values, months, color) {
+  var W = 325, H = 100;
+  var padL = 8, padR = 8, padT = 12, padB = 24;
+  var innerW = W - padL - padR;
+  var innerH = H - padT - padB;
+  var n = values.length;
+
+  function xOf(i) { return padL + (i / (n - 1)) * innerW; }
+  function yOf(v) { return padT + innerH - (v * innerH); }
+
+  var pts = values.map(function(v, i){ return [xOf(i), yOf(v)]; });
+
+  // Smooth bezier curve
+  var d = 'M ' + pts[0][0] + ' ' + pts[0][1];
+  for (var i = 0; i < pts.length - 1; i++) {
+    var cpX = (pts[i][0] + pts[i+1][0]) / 2;
+    d += ' C ' + cpX + ' ' + pts[i][1] + ', ' + cpX + ' ' + pts[i+1][1] + ', ' + pts[i+1][0] + ' ' + pts[i+1][1];
+  }
+
+  var bottom = padT + innerH;
+  var areaD = d + ' L ' + pts[n-1][0] + ' ' + bottom + ' L ' + pts[0][0] + ' ' + bottom + ' Z';
+
+  var gradId = 'tg' + color.replace('#', '');
+
+  var dots = '';
+  for (var j = 0; j < pts.length; j++) {
+    dots += '<circle cx="' + pts[j][0] + '" cy="' + pts[j][1] + '" r="4" fill="white" stroke="' + color + '" stroke-width="2"/>';
+  }
+
+  var labels = '';
+  for (var m = 0; m < months.length; m++) {
+    labels += '<text x="' + xOf(m) + '" y="' + H + '" text-anchor="middle" font-family="Inclusive Sans, sans-serif" font-size="10" fill="#5e666b">' + months[m] + '</text>';
+  }
+
+  return '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" overflow="visible">' +
+    '<defs>' +
+      '<linearGradient id="' + gradId + '" x1="0" y1="0" x2="0" y2="1">' +
+        '<stop offset="0%" stop-color="' + color + '" stop-opacity="0.18"/>' +
+        '<stop offset="100%" stop-color="' + color + '" stop-opacity="0.01"/>' +
+      '</linearGradient>' +
+    '</defs>' +
+    '<line x1="' + padL + '" y1="' + padT + '" x2="' + (W-padR) + '" y2="' + padT + '" stroke="#e2e6e4" stroke-width="1"/>' +
+    '<line x1="' + padL + '" y1="' + (padT + innerH/2) + '" x2="' + (W-padR) + '" y2="' + (padT + innerH/2) + '" stroke="#e2e6e4" stroke-width="1" stroke-dasharray="3 3"/>' +
+    '<line x1="' + padL + '" y1="' + bottom + '" x2="' + (W-padR) + '" y2="' + bottom + '" stroke="#e2e6e4" stroke-width="1"/>' +
+    '<path d="' + areaD + '" fill="url(#' + gradId + ')"/>' +
+    '<path d="' + d + '" fill="none" stroke="' + color + '" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>' +
+    dots +
+    labels +
+  '</svg>';
+}
+
+function getTrendSummary(values, months, stateName) {
+  var last = values[values.length - 1];
+  var first = values[0];
+  var delta = last - first;
+  if (delta > 0.1) {
+    return 'Your ' + stateName.toLowerCase() + ' pattern has been trending upward since ' + months[0] + '. Keep building on what\'s working.';
+  } else if (delta < -0.05) {
+    return 'This domain dipped slightly through the period. Your provider can help you explore what\'s driving it.';
+  }
+  return 'Your pattern has been fairly steady across this period — consistency like this is meaningful.';
+}
+
+// ─── INTRO OVERLAY ────────────────────────────────────────────────────────
+
+var narrationPhase = 0;
+var narrationTimer = null;
+
+function showIntro() {
+  var overlay = document.getElementById('introOverlay');
+  overlay.classList.remove('hidden');
+  narrationPhase = 0;
+  startNarration();
+}
+
+function skipIntro() {
+  if (window.speechSynthesis) window.speechSynthesis.cancel();
+  if (narrationTimer) clearTimeout(narrationTimer);
+  document.getElementById('introOverlay').classList.add('hidden');
+  // mark as seen so it doesn't auto-play next time
+  try { localStorage.setItem('wf_intro_seen', '1'); } catch(e) {}
+  // grand reveal — stagger overview elements in
+  revealOverview();
+}
+
+function revealOverview() {
+  var els = document.querySelectorAll('.ov-reveal');
+  els.forEach(function(el, i) {
+    setTimeout(function() {
+      el.style.transition = 'opacity .6s cubic-bezier(0.2,0,0,1), transform .6s cubic-bezier(0.2,0,0,1)';
+      el.style.opacity = '1';
+      el.style.transform = 'translateY(0)';
+    }, i * 120);
+  });
+}
+
+function startNarration() {
+  if (narrationPhase >= NARRATION_LINES.length) {
+    narrationTimer = setTimeout(skipIntro, 1200);
+    return;
+  }
+
+  updateProgressDots();
+
+  var line = NARRATION_LINES[narrationPhase];
+  var narrationEl = document.getElementById('narrationText');
+  var words = line.split(' ');
+  var msPerWord = 185;
+
+  narrationEl.innerHTML = words.map(function(w){
+    return '<span class="narration-word">' + w + ' </span>';
+  }).join('');
+
+  var wordEls = narrationEl.querySelectorAll('.narration-word');
+  for (var i = 0; i < wordEls.length; i++) {
+    (function(el, delay){ setTimeout(function(){ el.classList.add('show'); }, delay); })(wordEls[i], i * msPerWord);
+  }
+
+  var fallbackDuration = words.length * msPerWord + 1600;
+
+  if (window.speechSynthesis && window.SpeechSynthesisUtterance) {
+    try {
+      window.speechSynthesis.cancel();
+      var utter = new window.SpeechSynthesisUtterance(line);
+      utter.rate = 0.92;
+      utter.pitch = 1.0;
+      utter.volume = 0.85;
+      var advanced = false;
+      function advancePhase() {
+        if (advanced) return;
+        advanced = true;
+        narrationTimer = setTimeout(function(){
+          narrationPhase++;
+          startNarration();
+        }, 600);
+      }
+      utter.onend = advancePhase;
+      utter.onerror = function(){
+        narrationTimer = setTimeout(function(){
+          narrationPhase++;
+          startNarration();
+        }, fallbackDuration);
+      };
+      window.speechSynthesis.speak(utter);
+    } catch(e) {
+      narrationTimer = setTimeout(function(){ narrationPhase++; startNarration(); }, fallbackDuration);
+    }
+  } else {
+    narrationTimer = setTimeout(function(){ narrationPhase++; startNarration(); }, fallbackDuration);
+  }
+}
+
+function updateProgressDots() {
+  var container = document.getElementById('introProgress');
+  var html = '';
+  for (var i = 0; i < NARRATION_LINES.length; i++) {
+    html += '<div class="progress-dot' + (i === narrationPhase ? ' active' : '') + '"></div>';
+  }
+  container.innerHTML = html;
+}
+
+// ─── SCENARIO SWITCHER ───────────────────────────────────────────────────
+
+function setScenario(scenario) {
+  applyScenario(scenario);
+  renderOverview();
+  document.querySelectorAll('.scenario-btn').forEach(function(btn){
+    btn.classList.toggle('active', btn.getAttribute('data-scenario') === scenario);
+  });
+  closeDetail();
+  // ensure elements are visible if already past intro
+  var hasSeen = false;
+  try { hasSeen = !!localStorage.getItem('wf_intro_seen'); } catch(e) {}
+  if (hasSeen) revealOverview();
+}
+
+// ─── VIEWPORT SCALING ────────────────────────────────────────────────────
+
+function scalePhone() {
+  var shell = document.getElementById('phoneShell');
+  var vw = window.innerWidth;
+  var vh = window.innerHeight;
+  var phoneW = 393;
+  var phoneH = 852;
+  var availH = vh - 120;
+  var scaleX = (vw - 32) / phoneW;
+  var scaleY = availH / phoneH;
+  var scale = Math.min(scaleX, scaleY, 1);
+  shell.style.transform = 'scale(' + scale + ')';
+  shell.style.marginBottom = ((phoneH * scale - phoneH) / 2) + 'px';
+}
+
+// ─── INIT ─────────────────────────────────────────────────────────────────
+
+document.addEventListener('DOMContentLoaded', function() {
+  applyScenario('some');
+  renderOverview();
+  scalePhone();
+  window.addEventListener('resize', scalePhone);
+
+  // Only auto-play intro on first visit
+  var hasSeen = false;
+  try { hasSeen = !!localStorage.getItem('wf_intro_seen'); } catch(e) {}
+
+  if (hasSeen) {
+    // returning visitor — skip intro, reveal overview directly
+    document.getElementById('introOverlay').classList.add('hidden');
+    revealOverview();
+  } else {
+    // first visit — play intro, reveal overview when done
+    setTimeout(showIntro, 400);
+  }
+});
+</script>
+<style id="wp-embed">
+html.wp-embed,html.wp-embed body{background:transparent!important;overflow:hidden!important}
+html.wp-embed body{padding:0!important;margin:0!important;display:block!important;min-height:0!important}
+html.wp-embed #scenario-switcher,html.wp-embed .scenario-bar,html.wp-embed .dynamic-island,html.wp-embed .home-indicator{display:none!important}
+html.wp-embed .iphone,html.wp-embed .phone-shell{border:0!important;border-radius:0!important;box-shadow:none!important;margin:0!important}
+html.wp-embed .iphone::before,html.wp-embed .iphone::after,html.wp-embed .phone-shell::before,html.wp-embed .phone-shell::after{display:none!important}
+html.wp-embed :is(.screens-container,.screen-overview,.screen-detail,.intro-overlay){border-radius:0!important}
+html.wp-embed :is(.iphone-wrap,.phone-shell){transform-origin:0 0!important}
+html.wp-embed-card .overlay-mute-btn{pointer-events:none}
+</style>
+<script>
+/* Portfolio embed mode (?embed=card: muted, looping, no bezel; ?embed=lb: full size, interactive). Added for the case study; the prototype above is unchanged. */
+(function(){
+  var m=/[?&]embed=(card|lb)/.exec(location.search); if(!m) return;
+  var mode=m[1], R=document.documentElement; R.classList.add('wp-embed','wp-embed-'+mode);
+  try{localStorage.removeItem('wf_intro_seen')}catch(e){}
+  function hush(){ if(mode!=='card') return; try{window.SpeechSynthesisUtterance=undefined}catch(e){} try{muted=true}catch(e){} var b=document.getElementById('muteBtn'); if(b) b.textContent='🔇'; }
+  hush();
+  var outer=document.getElementById('iphoneWrap')||document.getElementById('phoneShell');
+  var phone=document.getElementById('iphone')||outer;
+  function fit(){ var s=innerWidth/393; phone.style.width='393px'; phone.style.height=Math.round(innerHeight/s)+'px';
+    outer.style.transform='scale('+s+')'; outer.style.marginTop='0'; outer.style.marginBottom='0'; }
+  fit(); addEventListener('resize',fit); document.addEventListener('DOMContentLoaded',function(){setTimeout(fit,0)}); addEventListener('load',fit);
+  if(mode==='card'){ var wait=false;
+    setInterval(function(){ if(wait) return; var ov=document.getElementById('introOverlay'); if(!ov) return;
+      if(ov.classList.contains('hidden')||ov.style.display==='none'){ wait=true;
+        setTimeout(function(){ wait=false; if(typeof openOverlay==='function'){openOverlay();hush();} else if(typeof showIntro==='function') showIntro(); },5000); } },800); }
+})();
+</script>
+
+</body>
+</html>

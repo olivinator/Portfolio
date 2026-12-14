@@ -988,6 +988,9 @@ document.addEventListener('DOMContentLoaded',fit);addEventListener('resize',fit)
   .phone{box-shadow:none!important}
   html.embedded body{background:transparent!important;min-height:0!important;height:100vh;padding:0!important}
   html.standalone body{background:#e8e4e4}
+  /* Embedded in the case study's device frame: the frame does the rounding, and the status-bar blur no longer samples the empty edge above the phone (it smeared into the top corners) */
+  html.embedded .phone{border-radius:0!important}
+  html.embedded .status-blur-layer{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
 </style>
 <script>document.documentElement.classList.add(window.self!==window.top?'embedded':'standalone')</script>
 </head>
