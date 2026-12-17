@@ -4,8 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Pillar Tabs — POC</title>
+<meta name="claude:search" content="A phone-sized prototype of a wellness app screen. Tabs switch between six wellness pillars, each with a floating animated lotus whose bloom shows how that area is going, plus a short snapshot and background reading. Soft pastel lotus art on a dark gradient header.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Lora:wght@400;500&family=Inclusive+Sans:ital,wght@0,400;0,500;0,600;1,600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;1,400&family=Inclusive+Sans:ital,wght@0,400;0,500;0,600;1,400;1,600&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet">
 <style>
   :root {
@@ -442,6 +443,26 @@
     100% { transform: scale(2.1); opacity: 0; }
   }
 
+
+  /* Rive lotus (2026-12-15): one persistent canvas that draws the flower,
+     reflection, water shadow and ripples, replacing the CSS layers above
+     when the Rive runtime loads. Artboard is 1200 square with the waterline
+     at y 900; at this size that lands on the wrap's 207px waterline. The
+     canvas is wider than the artboard so the ripples can spread past it. */
+  .rive-lotus {
+    position: absolute;
+    left: 50%; top: 18.5px;
+    width: 352px; height: 251.4px;
+    transform: translateX(-50%);
+    pointer-events: none;
+    display: block;
+    /* Fade the reflection out into whatever is behind it. The waterline
+       sits 75% down the canvas, so the fade starts just under it. A mask
+       rather than a painted gradient, so it matches any background. */
+    -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 77%, rgba(0,0,0,.55) 86%, transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 0%, #000 77%, rgba(0,0,0,.55) 86%, transparent 100%);
+  }
+
   /* ---- state + scale + quote ---- */
   .state-block { padding: 0 24px 0; display: flex; flex-direction: column; gap: 16px; margin-bottom: 16px; }
   .state-inner { display: flex; flex-direction: column; gap: 16px; }
@@ -599,9 +620,714 @@ document.addEventListener('DOMContentLoaded',fit);addEventListener('resize',fit)
   .phone{box-shadow:none!important}
   html.embedded body{background:transparent!important;min-height:0!important;height:100vh}
 </style>
+<style id="sticky-tabs">
+/* No sideways scrolling: the lotus bloom is 31px wider than the screen on each side (her comment) */
+.leaf-header-row{overflow-x:clip}
+#scrollBody{overflow-x:hidden!important;overscroll-behavior-x:none}
+
+  /* Pills dock under the status bar once they reach it (2026-12-14). The status bar and the docked row
+     share one beige that fades in with scroll (--hdr), and fades out just below the pills. */
+  .pillar-tabs-row.stuck{position:sticky!important;top:0!important}
+  .status-bar::before{display:block!important;opacity:var(--hdr,0)}
+  .tabs-row-blur{display:block!important;opacity:var(--hdr,0)!important;top:-4px!important;bottom:16px!important;
+    background:linear-gradient(180deg,rgb(246,243,238) 0%,rgb(246,243,238) calc(100% - 14px),rgba(246,243,238,0) 100%)!important}
+  /* Active pill grows slightly; room above it so the scroller doesn't clip the scaled pill */
+  .pillar-tabs-row{padding-top:4px}
+  /* Pills start on the 24px page gutter, in line with the title (2026-12-14) */
+  .pillar-tabs-scroll{padding-top:4px;padding-left:24px;padding-right:24px;scroll-padding-inline:24px}
+  .pillar-tab{transform-origin:50% 50%;transition:background .2s ease,box-shadow .2s ease,transform .3s cubic-bezier(.2,.8,.2,1)}
+  /* The active pill grows 4% on each side; renderTabs() gives it matching side margin so the 8px gap to its neighbours holds */
+  .pillar-tab.active{transform:scale(1.08)}
+  @media (prefers-reduced-motion:reduce){.pillar-tab{transition:none}}
+</style>
+<style id="iris-refined">
+  /* Matches Figma "iris-same data — refined" (node 918:4838), 2026-12-14.
+     Seven type styles: Display (Lora 40), Title (Lora 24), Headline (17 Medium),
+     Body (16/26), Label (15 Medium), Caption (13/18), Quote (16 Italic).
+     One 24px gutter; 40px between sections. */
+  :root{--ink:#1f2a2d;--body:#47413b;--muted:#716b65;--hairline:#e4dfd9;--chip:#ece8e6;--title:#191716}
+  body{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility}
+  #pillarContent p{text-wrap:pretty}
+  #pillarContent h1,#pillarContent h2,#pillarContent h3,#pillarContent h4{text-wrap:balance}
+
+  /* Flat warm page, lighter hero wash so the title can be dark */
+  .phone{background:linear-gradient(180deg,#f7f5f5 11.7%,#f6f3ee 50%)}
+  .hero-backdrop{height:512px;background-image:linear-gradient(180deg,rgba(24,36,52,.28) 55.7%,rgba(51,65,85,.28) 62.4%,rgba(186,191,194,.28) 79.2%,rgba(243,242,238,.28) 93.5%)}
+
+  /* Page title + tabs */
+  .page-title-row{padding:64px 24px 8px;text-align:left}
+  .page-title-row h1{font-family:'Inclusive Sans',sans-serif;font-weight:400;font-size:24px;line-height:24px;letter-spacing:0;color:var(--title);text-shadow:none}
+  .pillar-tab{font-size:15px;line-height:20px}
+  /* Tabs start at the left edge (16px, like the Figma frame) instead of centring the active pill */
+  .pillar-tabs-scroll{padding-left:16px}
+.scroll-body{overflow-x:hidden;overscroll-behavior-x:none}
+.leaf-header-row{overflow-x:clip;overflow-y:visible}
+.leaf-header-row .ripple-wrap{-webkit-mask-image:linear-gradient(180deg,#000 204px,rgba(0,0,0,.45) 226px,transparent 258px);mask-image:linear-gradient(180deg,#000 204px,rgba(0,0,0,.45) 226px,transparent 258px)}
+  .updates-note{position:relative;z-index:21;display:flex;align-items:center;gap:6px;height:20px;margin-top:-20px;padding:0 24px 0 26px;font-size:14px;line-height:20px;letter-spacing:.02em;color:var(--brand-1)}
+  .updates-note::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--brand-1);flex-shrink:0}
+  .updates-note[hidden]{display:none}
+
+  /* Lotus */
+  .leaf-header-row{height:248px;margin-top:28px;margin-bottom:40px}
+
+  /* State: left-aligned, one big moment */
+  .state-block{padding:0 24px;display:flex;flex-direction:column;gap:16px;margin-bottom:32px}
+  .state-heading{display:flex;flex-direction:column;gap:8px}
+  .state-title{font-family:'Lora',serif;font-weight:400;font-size:40px;line-height:44px;letter-spacing:-.01em;color:var(--brand-1)}
+  .state-meta{font-size:13px;line-height:18px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .state-quote{font-size:16px;line-height:26px;color:var(--body)}
+  .ladder-btn{margin-top:8px;display:flex;align-items:center;justify-content:space-between;width:100%;padding:14px 16px 14px 20px;border:1px solid #ddd6ce;border-radius:999px;background:transparent;font:inherit;font-size:15px;line-height:20px;font-weight:500;color:var(--brand-1);text-align:left;cursor:pointer;transition:background .2s ease}
+  .ladder-btn:hover{background:rgba(0,68,85,.03)}
+  .ladder-btn .material-symbols-outlined{font-size:18px;color:var(--ink)}
+
+  /* Sections */
+  .main-content{display:flex;flex-direction:column;gap:40px;padding:0 24px 64px}
+  .section-title{font-family:'Lora',serif;font-weight:400;font-size:24px;line-height:30px;letter-spacing:-.005em;color:var(--brand-1)}
+  .section-divider{height:1px;background:var(--hairline)}
+
+  /* Snapshot card */
+  .snapshot-card{background:linear-gradient(137.65deg,#dfe1ef 1.94%,#fdfbf7 38.75%);border-radius:24px;padding:24px 20px 20px;gap:20px;box-shadow:0 1px 2px rgba(31,41,46,.04),0 8px 24px rgba(31,41,46,.06)}
+  .snapshot-top{gap:12px;margin-bottom:4px}
+  .snapshot-header{gap:8px}
+  .snapshot-header img{width:24px;height:24px}
+  .snapshot-header span{font-size:17px;line-height:24px;font-weight:500;color:var(--ink)}
+  .snapshot-body{font-size:16px;line-height:26px;color:var(--body)}
+  .feel-right-row{margin-top:0}
+  .feel-right-row span{font-size:15px;line-height:20px;font-weight:500;color:var(--ink)}
+  .feel-right-icons{gap:4px}
+  .feel-right-icons button{width:60px;height:40px;border:1px solid #f0edeb;background:#fff;border-radius:100px}
+  .snapshot-divider{background:var(--hairline)}
+  .snapshot-disclaimer{gap:8px}
+  .snapshot-disclaimer img{width:20px;height:20px}
+  .snapshot-disclaimer p{font-size:13px;line-height:18px;color:var(--muted)}
+  .snapshot-taking-shape{gap:8px;padding:0;margin-bottom:4px}
+  .snapshot-taking-shape h3{font-family:'Lora',serif;font-weight:400;font-size:24px;line-height:30px;letter-spacing:-.005em;color:var(--brand-1)}
+  .snapshot-taking-shape p,.next-steps p{font-size:16px;line-height:26px;color:var(--body)}
+  .next-steps{gap:8px;padding-top:0}
+  .next-steps h4{font-size:17px;line-height:24px;font-weight:500;color:var(--ink)}
+  .next-steps p{margin:0 0 4px}
+  .next-step{font-size:15px;line-height:20px;padding:14px;gap:12px;color:var(--ink)}
+
+  /* What this pillar is drawn from */
+  .source-section{display:flex;flex-direction:column;gap:16px}
+  .source-chips{display:flex;flex-wrap:wrap;gap:8px}
+  .source-chip{display:flex;align-items:center;gap:6px;padding:11px 10px;border:0;border-radius:99px;background:var(--chip);font:inherit;cursor:pointer;transition:background .2s ease}
+  .source-chip:hover{background:#e5e0dd}
+  .source-chip img,.source-chip svg{width:24px;height:24px;flex-shrink:0}
+  .source-chip span{font-size:15px;line-height:20px;color:var(--ink)}
+
+  /* What is … wellness? (collapsible) */
+  .about-content{display:flex;flex-direction:column;gap:32px;padding:0}
+  .about-head{display:flex;align-items:center;justify-content:space-between;gap:4px;width:100%;padding:0;border:0;background:none;font:inherit;text-align:left;cursor:pointer}
+  .about-head .material-symbols-outlined{font-size:24px;color:var(--ink);transition:transform .3s cubic-bezier(.2,.8,.2,1)}
+  .about-content.collapsed .about-head .material-symbols-outlined{transform:rotate(-90deg)}
+  .about-content.collapsed .about-block{display:none}
+  .about-block{display:flex;flex-direction:column}
+  .about-block h3{font-size:17px;line-height:24px;font-weight:500;letter-spacing:0;color:var(--ink);margin-bottom:8px}
+  .about-block p{font-size:16px;line-height:26px;color:var(--body)}
+  .about-block p+p{margin-top:12px}
+  /* Sections under "What is … wellness?" each collapse on their own, split by hairlines */
+  .about-content{gap:8px}
+  .about-list{display:flex;flex-direction:column}
+  .about-item+.about-item{border-top:1px solid var(--hairline)}
+  .about-item-head{margin:0;font:inherit}
+  .about-toggle{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:56px;padding:14px 0;border:0;background:none;font-family:inherit;font-size:16px;line-height:24px;font-weight:500;color:var(--ink);text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
+  .about-toggle .material-symbols-outlined{font-size:24px;color:var(--ink);flex-shrink:0;transition:transform .3s cubic-bezier(.2,.8,.2,1)}
+  .about-item.open .about-toggle .material-symbols-outlined{transform:rotate(180deg)}
+  .about-toggle:focus-visible{outline:2px solid #004455;outline-offset:2px;border-radius:6px}
+  .about-item-body{display:grid;grid-template-rows:0fr;transition:grid-template-rows .35s cubic-bezier(.2,.8,.2,1)}
+  .about-item.open .about-item-body{grid-template-rows:1fr}
+  .about-item-inner{overflow:hidden;min-height:0}
+  .about-item .about-block{padding-bottom:20px}
+  .about-item:not(.open) .about-item-inner{visibility:hidden;transition:visibility 0s .35s}
+  @media (prefers-reduced-motion:reduce){.about-item-body,.about-toggle .material-symbols-outlined{transition:none}}
+  .shapes-quotes{display:flex;flex-direction:column;gap:12px;margin-top:20px;padding-left:16px;border-left:2px solid #d8d1c9}
+  .shapes-quotes p{font-family:'Inclusive Sans',sans-serif;font-style:italic;font-weight:400;font-size:16px;line-height:26px;color:var(--body);padding:0;border:0}
+  .shapes-quotes p+p{margin-top:0}
+</style>
 <script>document.documentElement.classList.add(window.self!==window.top?'embedded':'standalone')</script>
+<style id="header-rail">
+  /* Header from Figma "iris-same data — refined" (node 928:5405), 2026-12-15:
+     a context line with the update count, the selected pillar's name as the
+     title, and six evenly spaced icon circles. */
+  .page-title-row{padding:60px 24px 0;text-align:left}
+  .context-row{display:flex;justify-content:space-between;align-items:center;height:20px}
+  .context-label{font-family:'Inclusive Sans',sans-serif;font-weight:500;font-size:14px;line-height:20px;color:rgba(0,68,85,.75)}
+  .page-title-row .updates-note{margin:0;padding:0;height:20px;gap:6px;font-weight:400;font-size:14px;line-height:20px;letter-spacing:0;color:rgba(0,68,85,.75)}
+  .page-title-row .updates-note::before{width:6px;height:6px;background:#004455}
+  .page-title-row h1{margin-top:2px;font-family:'Lora',serif;font-weight:400;font-size:28px;line-height:36px;color:#004455;text-shadow:none}
+  .pillar-tabs-row{padding-top:20px}
+  .pillar-tabs-scroll{justify-content:space-between;gap:0;overflow:visible;padding:0 24px 24px}
+  .pillar-tab,.pillar-tab.active{position:relative;width:48px;height:48px;padding:0;margin:0!important;gap:0;justify-content:center;border-radius:50%;transform:none}
+  .pillar-tab{background:rgba(255,255,255,.45);box-shadow:none}
+  .pillar-tab.active{background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.04),0 8px 24px rgba(0,0,0,.06)}
+  .pillar-tab:focus-visible{outline:2px solid #004455;outline-offset:2px}
+  .pillar-tab img{width:22px;height:22px}
+  .pillar-tab .unread-dot{position:absolute;top:2px;right:2px;width:10px;height:10px;box-shadow:0 0 0 2px #b8babe}
+  .pillar-tab .unread-dot.visible{animation:none}
+
+  /* View ladder: the six lotuses as overlapping thumbnails, the current step ringed */
+  .ladder-btn{padding:10px 12px 10px 17px;border-radius:24px;min-height:62px}
+  .ladder-end{display:flex;align-items:center;gap:8px}
+  .ladder-steps{display:flex}
+  .ladder-step{width:40px;height:40px;margin-left:-20px;border-radius:50%;background:#e4e2df;border:1px solid #f6f4f2;display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0}
+  .ladder-step:first-child{margin-left:0}
+  .ladder-step.current{border-color:#1b8297}
+  .ladder-step img{width:34px;height:34px;object-fit:contain}
+  .ladder-step[data-step="still-building"] img{width:26px;height:26px}
+  .ladder-btn .material-symbols-outlined{font-size:20px;color:#1c1b1f}
+</style>
+<link rel="stylesheet" href="figma-assets/ladder-steps.css">
+<style id="ladder-sheet">
+  /* Ladder breakdown as a bottom sheet over the pillar page (2026-12-15).
+     Rows come from ladder-v2.js + ladder-steps.css, copy from ladder-data.js. */
+  .sheet-scrim{position:absolute;inset:0;z-index:40;background:rgba(12,24,30,.36);opacity:0;pointer-events:none;transition:opacity .35s ease}
+  .ladder-sheet{position:absolute;left:0;right:0;top:54px;bottom:0;z-index:41;display:flex;flex-direction:column;background:#f6f3ee;border-radius:28px 28px 0 0;box-shadow:0 -10px 40px rgba(12,24,30,.16);transform:translateY(100%);visibility:hidden;transition:transform .5s cubic-bezier(.32,.72,0,1),visibility 0s linear .5s}
+  .phone.sheet-open .sheet-scrim{opacity:1;pointer-events:auto}
+  .phone.sheet-open .ladder-sheet{transform:none;visibility:visible;transition:transform .5s cubic-bezier(.32,.72,0,1),visibility 0s}
+  .ladder-sheet.dragging{transition:none!important}
+  .phone.sheet-open .home-indicator-wrapper{z-index:45}
+  .sheet-grab{flex-shrink:0;height:22px;display:flex;justify-content:center;padding-top:8px;cursor:grab;touch-action:none}
+  .sheet-grab span{width:36px;height:5px;border-radius:3px;background:rgba(12,59,74,.22)}
+  .sheet-close{position:absolute;top:14px;right:16px;z-index:2;width:32px;height:32px;border:0;padding:0;border-radius:50%;background:#ebe6e0;display:flex;align-items:center;justify-content:center;cursor:pointer}
+  .sheet-close::before{content:"";position:absolute;inset:-6px}
+  .sheet-close .material-symbols-outlined{font-size:20px;color:#1c1b1f}
+  .sheet-close:focus-visible{outline:2px solid #004455;outline-offset:2px}
+  .sheet-scroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
+  .sheet-scroll::-webkit-scrollbar{display:none}
+  .sheet-head{padding:10px 24px 0;touch-action:none}
+  .sheet-pillar{display:flex;align-items:center;gap:3px;padding-right:40px;font-size:16px;line-height:20px;color:#004455}
+  .sheet-pillar svg{width:20px;height:20px;margin-left:-3px;fill:#004455;flex-shrink:0}
+  .sheet-title{margin-top:10px;font-family:'Lora',serif;font-weight:400;font-size:40px;line-height:44px;letter-spacing:-.01em;color:#004455}
+  #ladderList{padding:32px 24px 48px 32px}
+  @media (prefers-reduced-motion:reduce){.sheet-scrim,.ladder-sheet,.phone.sheet-open .ladder-sheet{transition-duration:.01s}}
+</style>
+<style id="pillar-stepper">
+  /* Header from Figma node 945:4384 (2026-12-15): context label, the pillar's
+     icon and name with previous/next arrows, and a row of six dots. */
+  .page-title-row .updates-note{display:none!important}
+  .page-title-row{position:relative;z-index:3}
+  /* Header rhythm: close button and arrows sit on the 24px page margins, 20px from the
+     close button to the eyebrow, dots tucked 14px under the title. Same total height. */
+  .app-header{padding-left:24px;padding-right:24px}
+  .page-title-row{padding-top:68px}
+  .title-row .pillar-arrows{margin-right:-17.5px}
+  .mini-header{position:absolute;left:0;right:0;top:0;height:96px;padding-top:44px;z-index:29;background:rgba(246,243,238,.28);-webkit-backdrop-filter:blur(18px) saturate(1.2);backdrop-filter:blur(18px) saturate(1.2);box-shadow:0 1px 0 rgba(31,42,45,.05);opacity:0;transform:translateY(-6px);pointer-events:none;transition:opacity .28s ease,transform .28s cubic-bezier(.2,.8,.2,1)}
+  .mini-header.show{opacity:1;transform:none;pointer-events:auto}
+  .mini-inner{display:flex;align-items:center;justify-content:space-between;height:52px;padding:0 24px}
+  .mini-title{display:flex;align-items:center;gap:6px;font-family:'Lora',serif;font-size:20px;line-height:28px;color:#004455;transform-origin:0 50%;transform:translateY(10px) scale(1.3);opacity:0;transition:transform .4s cubic-bezier(.2,.8,.2,1),opacity .28s ease}
+  .mini-header.show .mini-title{transform:none;opacity:1}
+  .mini-title svg{width:20px;height:20px;margin-left:-1px;fill:#004455;flex-shrink:0}
+  .mini-arrows{display:flex;margin:-4px -17.5px -4px 0}
+  .title-row{transition:opacity .25s ease}
+  .phone.mini-on .title-row{opacity:0}
+  /* One pane of glass: drop the old solid status-bar beige while the compact header is up */
+  .phone.mini-on .status-bar::before{opacity:0!important}
+  @media (prefers-reduced-motion:reduce){.mini-header,.mini-title{transition:opacity .2s ease;transform:none}}
+  .close-btn .material-symbols-outlined{font-size:24px;line-height:1;color:#1c1b1f}
+  /* Back, drawn the same as on the ladder pages */
+  .back-btn svg{width:24px;height:24px;fill:none;stroke:#004455;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .title-row{display:flex;align-items:center;justify-content:space-between;height:36px;margin-top:6px}
+  .pillar-title{display:flex;align-items:center;gap:7px;margin:0;font-family:'Lora',serif;font-weight:400;font-size:28px;line-height:36px;color:#004455}
+  .pillar-title-icon{width:28px;height:28px;margin-left:-2px;flex-shrink:0;fill:#004455}
+  .pillar-arrows{display:flex;margin:-4px -4px -4px 0}
+  .pillar-arrow{width:44px;height:44px;display:flex;align-items:center;justify-content:center;border:0;padding:0;background:none;border-radius:50%;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background .2s ease}
+  .pillar-arrow:hover{background:rgba(255,255,255,.35)}
+  .pillar-arrow:active{background:rgba(255,255,255,.55)}
+  .pillar-arrow:focus-visible{outline:2px solid #004455;outline-offset:-2px}
+  .pillar-arrow svg{width:20px;height:20px;fill:none;stroke:#004455;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+  .pillar-stepper{display:flex;align-items:center;height:28px;margin-top:4px;margin-left:-4px}
+  .stepper-dot{position:relative;height:28px;width:14px;padding:0;border:0;background:none;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:width .35s cubic-bezier(.22,1,.36,1)}
+  .stepper-dot.active{width:24px;cursor:default}
+  .stepper-dot span{display:block;width:8px;height:8px;border-radius:12px;background:#004455;transition:width .35s cubic-bezier(.22,1,.36,1)}
+  .stepper-dot.active span{width:16px}
+  .stepper-dot:focus-visible{outline:2px solid #004455;outline-offset:0;border-radius:6px}
+  /* A new insight breathes a soft ring out of its dot (variants new 1 to new 2) */
+  .stepper-dot.new span::after{content:"";position:absolute;left:50%;top:50%;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:#004455;animation:dot-new 2.4s ease-out infinite}
+  @keyframes dot-new{0%{transform:scale(1);opacity:.45}70%,100%{transform:scale(2.5);opacity:0}}
+  @media (prefers-reduced-motion:reduce){.stepper-dot.new span::after{animation:none;opacity:0}}
+
+  /* Larger lotus, waterline at 411px on screen and the state title tucked
+     over the fading reflection, as in the frame */
+  .leaf-header-row{height:312px;margin-top:44px;margin-bottom:-29px}
+  .leaf-header-row .ripple-wrap{transform:scale(1.37214)}
+  /* 10% smaller than the 945:4384 match, base kept at y 481 and centre at x 236.5.
+     The Rive ripples grow 10% further to keep their on-screen width. */
+  .leaf-header-row .ripple-wrap{translate:42.15px 14.9px}
+  .rive-lotus{left:50%;margin-left:-176px;transform:none;transform-origin:50% 75%;will-change:transform,opacity}
+  .state-block{position:relative;z-index:1}
+  /* The CSS lotus's fade mask clips to the wrapper's box, which cut the lotus
+     off as it rode the carousel. The Rive canvas fades its own reflection. */
+  .leaf-header-row .rive-slot{-webkit-mask-image:none;mask-image:none}
+
+  /* View Full Ladder: a plain text row, no outline */
+  .ladder-btn{min-height:40px;padding:0;border:0;border-radius:0;font-size:16px;line-height:20px;font-weight:500;color:#00718e}
+  .ladder-btn:hover{background:none}
+  .ladder-btn .material-symbols-outlined{color:#00718e}
+
+  /* Frame 945:4384 revision (2026-12-15) */
+  .context-label{font-weight:400;color:var(--brand-1)}
+  .state-quote{color:#2c2b2a}
+  .ladder-btn{margin-top:4px}
+  .state-block{margin-bottom:28px}
+  /* Hero wash: the frame's three fills (bottom to top): the vertical dusk
+     gradient, a page-colour radial that clears the lower left, and a dark
+     sweep from the top right corner */
+  /* Rectangle 7 (945:4395), its three fills bottom to top. The light fade is a
+     tilted oval in Figma, so it sits on a rotated layer of its own. */
+  .hero-backdrop{top:-3px;height:488px;overflow:hidden;
+    background-image:linear-gradient(180deg,rgba(24,36,52,.28) 315px,rgba(51,65,85,.28) 425px,rgba(186,191,194,.28) 447px,rgba(243,242,238,.28) 470px)}
+  .hero-backdrop::before{content:"";position:absolute;left:-834px;top:-1200px;width:2400px;height:2400px;transform:rotate(128.2deg);
+    background:radial-gradient(548px 510px at center,rgba(247,244,244,0) 62.4%,rgba(247,244,244,.23) 74.4%,rgb(247,244,244) 96.3%)}
+  .hero-backdrop::after{content:"";position:absolute;inset:0;
+    background:linear-gradient(210deg,rgba(13,15,28,.28) 3.8%,rgba(13,15,28,.048) 33%,rgba(13,15,28,0) 45%)}
+
+  /* Content rises in under the arriving lotus */
+  .pillar-enter{animation:none!important}
+  .rise{animation:pillar-rise .7s cubic-bezier(.22,1,.36,1) both;animation-delay:var(--d,0ms)}
+  @keyframes pillar-rise{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
+  @media (prefers-reduced-motion:reduce){.rise{animation-duration:.2s;animation-delay:0ms}@keyframes pillar-rise{from{opacity:0}to{opacity:1}}}
+</style>
+<style id="layout-variants">
+  /* Two hero layouts, switched by the tab above the phone.
+     Lotus is 10% smaller than the frames in both (2026-12-16), base kept in place; the Rive ripples grow 1/0.9 to keep their width.
+     Offset (945:4384): lotus right of centre, tilted toward the middle. This is the base CSS above.
+     Centered (965:5311, spacing from 965:5530): lotus on the centre line, upright, a lower horizon, text 7px lower. */
+  html[data-layout="centered"] .leaf-header-row .ripple-wrap{translate:0.75px 25.05px}
+  html[data-layout="offset"] .leaf-header-row .ripple-wrap{translate:30.15px 20.05px}
+  html[data-layout="centered"] .leaf-header-row{margin-bottom:-12px}
+  /* Text spacing from 965:5530: 8 above the quote, 12 above the ladder link, 20 above the snapshot card */
+  html[data-layout="centered"] .state-block{row-gap:8px;margin-bottom:20px}
+  html[data-layout="centered"] .state-quote{line-height:24px}
+  html[data-layout="centered"] .hero-backdrop{height:483px;
+    background-image:linear-gradient(180deg,rgba(24,36,52,.28) 287px,rgba(51,65,85,.28) 357px,rgba(186,191,194,.28) 427px,rgba(243,242,238,.28) 451px)}
+
+  /* Layered (972:5962): the per-petal lotus, centred header with the pillar between its arrows,
+     a centred state title and a cooler sage wash. */
+  .app-header-title,.close-btn .icon-close,.state-meta .meta-layered{display:none}
+  html[data-layout="layered"] .close-btn .icon-back,html[data-layout="layered"] .state-meta .meta-default{display:none}
+  html[data-layout="layered"] .close-btn .icon-close{display:block;stroke:#1c1b1f;stroke-width:2}
+  html[data-layout="layered"] .app-header{padding-left:20px}
+  html[data-layout="layered"] .state-meta .meta-layered{display:inline}
+  html[data-layout="layered"] .app-header-title{display:block;position:absolute;left:0;right:0;text-align:center;pointer-events:none;
+    font-family:'Inclusive Sans',sans-serif;font-size:16px;line-height:20px;color:#5b787f}
+  html[data-layout="layered"] .context-row{display:none}
+  html[data-layout="layered"] .title-row{justify-content:center;position:relative}
+  html[data-layout="layered"] .pillar-title{justify-content:center}
+  html[data-layout="layered"] .pillar-title-icon{display:none}
+  html[data-layout="layered"] .title-row .pillar-arrows{position:absolute;inset:0;margin:0 -10px;justify-content:space-between;align-items:center;pointer-events:none}
+  html[data-layout="layered"] .title-row .pillar-arrow{pointer-events:auto}
+  /* Arrows: the frame's filled iOS chevrons (arrow_back_ios_new), 24px */
+  .pillar-arrow .arrow-ios{display:none}
+  html[data-layout="layered"] .title-row .pillar-arrow svg{display:none}
+  html[data-layout="layered"] .title-row .pillar-arrow svg.arrow-ios{display:block;width:24px;height:24px;fill:#0e6075;stroke:none}
+  /* Dots 8px apart; only the current pillar and pillars with a new insight stay dark */
+  html[data-layout="layered"] .pillar-stepper{gap:8px}
+  html[data-layout="layered"] .stepper-dot span{background:#8eaaa6}
+  html[data-layout="layered"] .stepper-dot.active span,html[data-layout="layered"] .stepper-dot.new span{background:#0e6075}
+  html[data-layout="layered"] .snapshot-body{color:#2c2b2a}
+  /* Teal #0E6075 replaces #004455 throughout this layout */
+  html[data-layout="layered"]{--brand-1:#0e6075}
+  html[data-layout="layered"] .pillar-title,html[data-layout="layered"] .state-title,html[data-layout="layered"] .mini-title,
+  html[data-layout="layered"] .sheet-pillar,html[data-layout="layered"] .sheet-title,html[data-layout="layered"] .lad-name{color:#0e6075}
+  html[data-layout="layered"] .mini-title svg,html[data-layout="layered"] .sheet-pillar svg,html[data-layout="layered"] .pillar-title-icon{fill:#0e6075}
+  html[data-layout="layered"] .pillar-arrow svg,html[data-layout="layered"] .lad-chev,html[data-layout="layered"] .source-chip svg path{stroke:#0e6075}
+  html[data-layout="layered"] .stepper-dot.new span::after{background:#0e6075}
+  html[data-layout="layered"] .pillar-arrow:focus-visible,html[data-layout="layered"] .stepper-dot:focus-visible,html[data-layout="layered"] .about-toggle:focus-visible,
+  html[data-layout="layered"] .sheet-close:focus-visible,html[data-layout="layered"] .lad-head:focus-visible{outline-color:#0e6075}
+  html[data-layout="layered"] .pillar-stepper{justify-content:center;margin-left:0}
+  html[data-layout="layered"] .hero-backdrop{height:483px;background-image:linear-gradient(180deg,#d0dbdc 291px,#d7dada 369px,#f3f2ee 451px)}
+  html[data-layout="layered"] .hero-backdrop::before,html[data-layout="layered"] .hero-backdrop::after{display:none}
+  html[data-layout="layered"] .state-heading{text-align:center}
+  html[data-layout="layered"] .state-title{font-size:42px;line-height:46px}
+  html[data-layout="layered"] .state-meta{font-size:14px;line-height:18px;color:#716b65}
+  html[data-layout="layered"] .state-block{row-gap:8px;margin-bottom:20px}
+  html[data-layout="layered"] .state-quote{line-height:24px}
+  html[data-layout="layered"] .page-title-row{padding-top:56px}
+  html[data-layout="layered"] .pillar-stepper{margin-top:7px}
+  html[data-layout="layered"] .leaf-header-row .ripple-wrap{transform:scale(1.307);translate:0px 31.7px}
+  html[data-layout="layered"] .leaf-header-row{margin-bottom:-15px}
+  /* "New insights" badge above the state title (972:6016): beige pill, pulsing teal dot */
+  .insight-badge{display:none}
+  html[data-layout="layered"] .insight-badge{display:inline-flex;align-items:center;align-self:center;height:24px;padding:2px 12px 2px 2px;margin-bottom:-2px;border-radius:40px;background:#e9e4dc;
+    font-family:'Inclusive Sans',sans-serif;font-size:14px;line-height:18px;color:#0e6075;white-space:nowrap}
+  html[data-layout="layered"] .insight-badge.is-empty{visibility:hidden}
+  .insight-dot{position:relative;width:20px;height:20px;flex-shrink:0}
+  .insight-dot::before,.insight-dot::after{content:"";position:absolute;left:6px;top:6px;width:8px;height:8px;border-radius:50%;background:#0e6075}
+  .insight-dot::after{animation:dot-new 2.4s ease-out infinite}
+  @media (prefers-reduced-motion:reduce){.insight-dot::after{animation:none;opacity:0}}
+  /* The reflection dissolves instead of stopping at the Rive clip. The waterline sits 75% down the canvas. */
+  html[data-layout="layered"] .rive-lotus{-webkit-mask-image:linear-gradient(180deg,#000 76%,rgba(0,0,0,.5) 84%,transparent 97%);mask-image:linear-gradient(180deg,#000 76%,rgba(0,0,0,.5) 84%,transparent 97%)}
+  html[data-layout="layered"] .state-quote{margin-top:16px}
+  html[data-layout="layered"] .snapshot-card{background:linear-gradient(170deg,#e0dcd6 19%,#fdfbf7 100%)}
+
+  /* ── Atmosphere (proposal): the lotus shows the state, the setting shows the pillar ── */
+  .atmos{display:none}
+  html[data-atmos] .atmos{display:block;position:absolute;inset:0}
+  html[data-atmos] .atmos-layer{top:-3px;left:0;width:393px;height:520px;inset:auto;z-index:1;pointer-events:none;will-change:transform}
+  .atmos-sky,.atmos-scene{position:absolute;inset:0;opacity:0;transition:opacity 1.1s ease}
+  .atmos-scene{transition-delay:.15s}
+  html[data-pillar="emotional"] [data-for="emotional"],html[data-pillar="physical"] [data-for="physical"],html[data-pillar="social"] [data-for="social"],
+  html[data-pillar="cognitive"] [data-for="cognitive"],html[data-pillar="environmental"] [data-for="environmental"],html[data-pillar="spiritual"] [data-for="spiritual"]{opacity:1}
+  /* Light: tone shifts only; every sky keeps the title teal above 4.5:1 */
+  .atmos-sky[data-for="emotional"]{background:linear-gradient(180deg,#e8d5d1 0,#ead8d2 260px,#efe2dc 370px,#f3f2ee 451px)}
+  .atmos-sky[data-for="physical"]{background:linear-gradient(180deg,#d3e3ea 0,#dce9ec 260px,#e9efec 370px,#f3f2ee 451px)}
+  .atmos-sky[data-for="social"]{background:linear-gradient(180deg,#eadcc2 0,#ecdfc8 260px,#f0e7d8 370px,#f3f2ee 451px)}
+  .atmos-sky[data-for="cognitive"]{background:linear-gradient(180deg,#cdd8e1 0,#d3dde4 260px,#e2e7ea 370px,#f3f2ee 451px)}
+  .atmos-sky[data-for="environmental"]{background:linear-gradient(180deg,#d2dfcf 0,#d9e4d4 260px,#e6ece0 370px,#f3f2ee 451px)}
+  .atmos-sky[data-for="spiritual"]{background:linear-gradient(180deg,#ddd7eb 0,#e2ddee 260px,#e8e4ef 370px,#f3f2ee 451px)}
+  /* Rain on a 16s cycle: falls from 1s to 6s, then clears */
+  .atmos .rain-veil{position:absolute;left:0;top:0;width:393px;height:520px;background:linear-gradient(180deg,rgba(120,134,152,.30),rgba(120,134,152,.16) 60%,rgba(120,134,152,0));opacity:0;animation:atmos-veil 16s ease-in-out infinite}
+  @keyframes atmos-veil{0%,3%{opacity:0}14%,36%{opacity:1}52%,100%{opacity:0}}
+  .atmos .drop{position:absolute;width:0;height:0}
+  .atmos .drop::before{content:"";position:absolute;left:-.5px;top:-22px;width:1px;height:22px;border-radius:.5px;background:linear-gradient(180deg,rgba(84,102,122,0),rgba(84,102,122,.8));
+    opacity:0;animation:atmos-fall 16s linear infinite;animation-delay:var(--d)}
+  @keyframes atmos-fall{0%{transform:translateY(-230px);opacity:0}.6%{opacity:.9}4%{transform:translateY(0);opacity:.9}4.4%,100%{transform:translateY(0);opacity:0}}
+  .atmos .drop::after{content:"";position:absolute;left:calc(var(--w) / -2);top:calc(var(--w) / -12);width:var(--w);height:calc(var(--w) / 6);border-radius:50%;border:1px solid rgba(60,80,90,.45);
+    opacity:0;transform:scale(.1);animation:atmos-splash 16s ease-out infinite;animation-delay:var(--d)}
+  @keyframes atmos-splash{0%,4%{opacity:0;transform:scale(.1)}4.6%{opacity:.9;transform:scale(.2)}16%,100%{opacity:0;transform:scale(1)}}
+  @media (prefers-reduced-motion:reduce){.atmos .rain,.atmos .rain-veil{display:none}}
+  /* Cognitive: mist that lifts on arrival, then a clearer mirror. The reflection still fades out early so the page stays balanced. */
+  /* Cognitive: every few seconds the lotus softens out of focus and sharpens again */
+  html[data-atmos]:not([data-v4])[data-pillar="cognitive"] .rive-lotus{animation:focus-breath 8s ease-in-out 2.4s infinite}
+  @keyframes focus-breath{0%,62%,100%{filter:blur(0)}76%{filter:blur(3px)}88%{filter:blur(0)}}
+  @media (prefers-reduced-motion:reduce){html[data-atmos]:not([data-v4])[data-pillar="cognitive"] .rive-lotus{animation:none}}
+  .atmos-mist{position:absolute;left:-40px;right:-40px;top:20px;bottom:-30px;z-index:3;pointer-events:none;
+    background:radial-gradient(60% 46% at 50% 58%,rgba(236,240,243,.97),rgba(236,240,243,.82) 45%,rgba(236,240,243,0) 100%),
+      linear-gradient(180deg,rgba(232,237,240,0),rgba(232,237,240,.7) 40%,rgba(240,242,240,.6) 75%,rgba(243,242,238,0))}
+  html[data-atmos]:not([data-v4])[data-pillar="cognitive"] .rive-lotus{-webkit-mask-image:linear-gradient(180deg,#000 76%,rgba(0,0,0,.45) 82%,transparent 92%);mask-image:linear-gradient(180deg,#000 76%,rgba(0,0,0,.45) 82%,transparent 92%)}
+  /* v4 tab: pillar sky colors from Figma 977:7579 to 977:8299 (flat color, then into the page cream).
+     The ladder circles share the same color. No per-pillar ambient treatments on this tab. */
+  html[data-v4] .atmos-sky[data-for="emotional"]{background:linear-gradient(180deg,#e5d8d7 310px,#f3f2ee 438px)}
+  html[data-v4] .ladder-btn[data-pillar="emotional"] .ladder-step{background:#e5d8d7}
+  html[data-v4] .atmos-sky[data-for="physical"]{background:linear-gradient(180deg,#d1dfdf 310px,#f3f2ee 438px)}
+  html[data-v4] .ladder-btn[data-pillar="physical"] .ladder-step{background:#d1dfdf}
+  html[data-v4] .atmos-sky[data-for="social"]{background:linear-gradient(180deg,#dcdcd1 310px,#f3f2ee 438px)}
+  html[data-v4] .ladder-btn[data-pillar="social"] .ladder-step{background:#dcdcd1}
+  html[data-v4] .atmos-sky[data-for="cognitive"]{background:linear-gradient(180deg,#d4dce5 310px,#f3f2ee 438px)}
+  html[data-v4] .ladder-btn[data-pillar="cognitive"] .ladder-step{background:#d4dce5}
+  html[data-v4] .atmos-sky[data-for="spiritual"]{background:linear-gradient(180deg,#e0d8e2 310px,#f3f2ee 438px)}
+  html[data-v4] .ladder-btn[data-pillar="spiritual"] .ladder-step{background:#e0d8e2}
+  html[data-v4] .atmos-sky[data-for="environmental"]{background:linear-gradient(180deg,#d4dfd8 310px,#f3f2ee 438px)}
+  html[data-v4] .ladder-btn[data-pillar="environmental"] .ladder-step{background:#d4dfd8}
+  html[data-v4] .atmos-layer{display:none}
+  html[data-v4] .ladder-step{border-width:2px}
+  html[data-v4] .ladder-step.current{border-color:#00718e}
+  /* v4: neutral teal-tinted ink for display text and the pillar switcher (proposal), so it sits evenly on every pillar color */
+  html[data-v4]{--v4-ink:#1c3338}
+  html[data-v4] .state-title,html[data-v4] .section-title,html[data-v4] .snapshot-taking-shape h3,html[data-v4] .about-title,
+  html[data-v4] .sheet-title,html[data-v4] .mini-title,html[data-v4] .pillar-title,html[data-v4] .page-title-row h1{color:var(--v4-ink)}
+  html[data-v4] .title-row .pillar-arrow svg.arrow-ios,html[data-v4] .mini-title svg{fill:var(--v4-ink)}
+  html[data-v4] .stepper-dot.active span,html[data-v4] .stepper-dot.new span,html[data-v4] .stepper-dot.new span::after{background:var(--v4-ink)}
+  html[data-v4] .stepper-dot span{background:rgba(28,51,56,.32)}
+  html[data-v4] .rive-lotus{filter:brightness(1.08)}
+  /* ladder button uses the same arrow as the pillar switchers wherever those use the iOS arrow */
+  .ladder-arrow-ios{display:none}
+  html[data-layout="layered"] .ladder-end .material-symbols-outlined{display:none}
+  html[data-layout="layered"] .ladder-arrow-ios{display:block;width:24px;height:24px;fill:#0e6075;flex-shrink:0}
+  html[data-v4] .snapshot-card{background:#fff}
+  html[data-v4][data-pillar="emotional"] .lad-circle{background:#e5d8d7}
+  html[data-v4][data-pillar="physical"] .lad-circle{background:#d1dfdf}
+  html[data-v4][data-pillar="social"] .lad-circle{background:#dcdcd1}
+  html[data-v4][data-pillar="cognitive"] .lad-circle{background:#d4dce5}
+  html[data-v4][data-pillar="spiritual"] .lad-circle{background:#e0d8e2}
+  html[data-v4][data-pillar="environmental"] .lad-circle{background:#d4dfd8}
+  .ladder-label-v4,html[data-v4] .ladder-label{display:none}
+  html[data-v4] .ladder-label-v4{display:inline}
+  html[data-v4] .leaf-header-row .ripple-wrap{transform:scale(1.503)}
+  /* Cognitive: a spotlight vignette that narrows attention onto the lotus */
+  .atmos-scene[data-for="cognitive"]::before{content:"";position:absolute;inset:0;background:
+      radial-gradient(40% 26% at 50% 70%,rgba(255,255,255,.7),rgba(255,255,255,0) 100%),
+      radial-gradient(68% 54% at 50% 66%,rgba(44,64,80,0) 42%,rgba(44,64,80,.2) 72%,rgba(44,64,80,.42) 100%);
+    -webkit-mask-image:linear-gradient(180deg,#000 70%,transparent 96%);mask-image:linear-gradient(180deg,#000 70%,transparent 96%);
+    transform-origin:50% 66%}
+  /* the spotlight tightens while the lotus is sharp and lets go while it softens, on the same clock as focus-breath */
+  html[data-pillar="cognitive"] .atmos-scene[data-for="cognitive"]::before{animation:spot-breath 8s ease-in-out 2.4s infinite}
+  @keyframes spot-breath{0%,62%,100%{opacity:1;transform:scale(1)}76%{opacity:0;transform:scale(1.12)}88%{opacity:1;transform:scale(1)}}
+  @media (prefers-reduced-motion:reduce){.atmos-scene[data-for="cognitive"]::before{animation:none!important}}
+  /* Physical: light catching the water */
+  .atmos .glint{position:absolute;width:22px;height:4px;margin:-2px 0 0 -11px;border-radius:50%;background:#fffef6;
+    box-shadow:0 0 4px 1px #fff,0 0 12px 5px rgba(255,244,214,.95),0 0 26px 10px rgba(255,236,190,.45);opacity:0;animation:atmos-glint 3.2s ease-in-out infinite;animation-delay:var(--d)}
+  @keyframes atmos-glint{0%,100%{opacity:0;transform:scaleX(.4)}18%{opacity:1;transform:scaleX(1.1)}42%{opacity:0;transform:scaleX(.6)}}
+  /* Social: company on the water, ripples from more than one place */
+  .atmos .pad.far{position:absolute;fill:#9fb89c;stroke:none;opacity:var(--o);filter:blur(var(--b))}
+  .atmos .reeds.far{top:330px;width:52px;height:120px;stroke-width:2.6;opacity:.5;filter:blur(1.8px)}
+  .atmos .reeds.far.left{left:18px}.atmos .reeds.far.right{right:14px}
+  .atmos .far-lotus{position:absolute;height:auto;filter:blur(var(--b)) saturate(.85);opacity:var(--o);animation:atmos-bob 7s ease-in-out infinite}
+  .atmos .far-lotus + .far-lotus{animation-delay:-2.5s}
+  @keyframes atmos-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}
+  .atmos .pad-ring{position:absolute;width:150px;height:22px;margin:-11px 0 0 -75px;border-radius:50%;border:1.5px solid rgba(40,60,60,.18);opacity:0;animation:atmos-ring 7s ease-out infinite;animation-delay:var(--d,0s)}
+  @keyframes atmos-ring{0%{transform:scale(.15);opacity:0}12%{opacity:.9}100%{transform:scale(1.25);opacity:0}}
+  /* Environmental: distant blurred rocks on the horizon with faint reflections */
+  .atmos .rocks{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+  .atmos .rock path{fill:#80968a}
+  .atmos .rock.near{opacity:.42;filter:blur(2.6px)}
+  .atmos .rock.mid{opacity:.32;filter:blur(3.4px)}
+  .atmos .rock.far{opacity:.22;filter:blur(4.6px)}
+  .atmos .rock .echo{opacity:.3}
+  /* Environmental: reeds at the edges and a leaf on the current */
+  .atmos .reeds{position:absolute;top:310px;width:70px;height:190px;fill:none;stroke:#8ea68c;stroke-width:2;stroke-linecap:round;opacity:.7;transform-origin:50% 100%;animation:atmos-sway 7s ease-in-out infinite}
+  .atmos .reeds.left{left:-6px}.atmos .reeds.right{right:-6px;animation-delay:-3s}
+  @keyframes atmos-sway{0%,100%{transform:rotate(-1.6deg)}50%{transform:rotate(1.6deg)}}
+  .atmos .leaf{position:absolute;left:0;top:486px;width:22px;height:9px;fill:#9cb592;animation:atmos-drift 26s linear infinite}
+  @keyframes atmos-drift{0%{transform:translateX(-30px) rotate(-8deg);opacity:0}8%{opacity:1}50%{transform:translateX(190px) rotate(10deg)}92%{opacity:1}100%{transform:translateX(420px) rotate(-6deg);opacity:0}}
+  /* Spiritual: motes of light rising slowly */
+  .atmos .mote{position:absolute;width:5px;height:5px;border-radius:50%;background:#fff6dc;box-shadow:0 0 8px 3px rgba(255,236,190,.85);opacity:0;animation:atmos-mote 9s ease-in-out infinite;animation-delay:var(--d)}
+  @keyframes atmos-mote{0%{transform:translate(0,14px);opacity:0}25%{opacity:.95}60%{opacity:.6}100%{transform:translate(10px,-40px);opacity:0}}
+  @media (prefers-reduced-motion:reduce){.atmos *{animation:none!important}.atmos .glint,.atmos .mote{opacity:.7}.atmos .pad-ring{display:none}.atmos-sky,.atmos-scene{transition-duration:.2s}}
+
+  .layout-switch{position:absolute;z-index:100;top:8px;left:50%;transform:translateX(-50%);display:flex;gap:2px;padding:3px;border-radius:999px;
+    background:rgba(255,255,255,.7);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:0 1px 3px rgba(20,30,50,.12),0 0 0 1px rgba(20,30,50,.06);
+    font:500 13px/1 "Inter",system-ui,sans-serif}
+  .layout-switch button{appearance:none;border:0;background:none;color:#3d4b52;padding:8px 14px;border-radius:999px;cursor:pointer;font:inherit}
+  .layout-switch button[aria-selected="true"]{background:#004455;color:#fff}
+  .layout-switch button:focus-visible{outline:2px solid #00718e;outline-offset:2px}
+  /* In the case-study frame the phone sits at the left edge, so the switch goes beside it */
+  html.embedded .layout-switch{position:fixed;top:16px;left:409px;transform:none;flex-direction:column;border-radius:20px}
+  @media (max-width:540px){html.embedded .layout-switch{top:auto;bottom:28px;left:50%;transform:translateX(-50%);flex-direction:row;border-radius:999px}}
+</style>
+<style id="backdrop-fade">
+  /* The hero wash ended in a hard line across the ripples. Fade its last
+     120px to transparent so it melts into the page colour in every layout. */
+  .hero-backdrop{-webkit-mask-image:linear-gradient(180deg,#000 calc(100% - 120px),rgba(0,0,0,.55) calc(100% - 60px),transparent);
+    mask-image:linear-gradient(180deg,#000 calc(100% - 120px),rgba(0,0,0,.55) calc(100% - 60px),transparent)}
+</style>
+<style id="display-ink">
+  /* Display text and the pillar switcher in one deep teal-tinted ink, so they sit evenly on every pillar's colour.
+     Prefixed with html[data-layout] so it also wins over the per-layout teal. */
+  html{--display-ink:#1c3338}
+  html[data-layout] .state-title,html[data-layout] .section-title,html[data-layout] .page-title-row h1,
+  html[data-layout] .pillar-title,html[data-layout] .mini-title,html[data-layout] .context-label,
+  html[data-layout] .sheet-title,html[data-layout] .sheet-pillar,html[data-layout] .lad-name{color:var(--display-ink)}
+  html[data-layout] .pillar-title-icon,html[data-layout] .mini-title svg,html[data-layout] .sheet-pillar svg,
+  html[data-layout] .title-row .pillar-arrow svg.arrow-ios{fill:var(--display-ink)}
+  html[data-layout] .pillar-arrow svg:not(.arrow-ios){stroke:var(--display-ink)}
+  html[data-layout]:not([data-v4]) .stepper-dot span,html[data-layout] .stepper-dot.new span::after{background:var(--display-ink)}
+  html[data-layout="layered"] .stepper-dot:not(.active):not(.new) span{background:rgba(28,51,56,.3)}
+  html[data-layout] .pillar-stepper .stepper-dot.active span,html[data-layout] .pillar-stepper .stepper-dot.new span,html[data-layout] .pillar-stepper .stepper-dot.new span::after{background:var(--display-ink)}
+  /* Nav title: the same ink one step quieter, so it reads as secondary to the pillar title */
+  html[data-layout] .app-header-title{color:rgba(28,51,56,.72)}
+  /* Pulse accent: terracotta from the lotus petals, only on "something new" signals.
+     At least 3:1 against every pillar sky (the non-text contrast minimum). */
+  html{--pulse-accent:#00718e} /* the "Explore all stages" blue */
+  html[data-layout] .pillar-stepper .stepper-dot.new:not(.active) span,
+  html[data-layout] .pillar-stepper .stepper-dot.new span::after,
+  html[data-layout] .insight-dot::before,html[data-layout] .insight-dot::after,
+  html[data-layout] .updates-note::before{background:var(--pulse-accent)}
+</style>
+<style id="v4-calm">
+  /* v4 balance (calm): the lotus a touch dimmer and softer with 8% more contrast, each pillar's sky lifted about a quarter of the way toward white.
+     Same hues as before. The ladder tints keep their original colours. */
+  /* The lotus treatment (brightness .97, saturation .9, contrast 1.08) is baked into the v4 Rive images, so no CSS filter:
+     a filter on the canvas left a faint line where the water veil starts. */
+  html[data-v4] .rive-lotus{filter:none}
+  /* Eased fade at the bottom of the lotus: the old straight-line ramp started abruptly at 76% and read as a line in the water */
+  html[data-v4] .rive-lotus{-webkit-mask-image:linear-gradient(180deg,#000 66%,rgba(0,0,0,.94) 71%,rgba(0,0,0,.8) 76%,rgba(0,0,0,.6) 81%,rgba(0,0,0,.38) 86%,rgba(0,0,0,.18) 91%,rgba(0,0,0,.05) 95%,transparent 98%);mask-image:linear-gradient(180deg,#000 66%,rgba(0,0,0,.94) 71%,rgba(0,0,0,.8) 76%,rgba(0,0,0,.6) 81%,rgba(0,0,0,.38) 86%,rgba(0,0,0,.18) 91%,rgba(0,0,0,.05) 95%,transparent 98%)}
+  html[data-v4] .atmos-sky[data-for="emotional"]{background:linear-gradient(180deg,#ebe2e0 310px,#f3f2ee 438px)}
+  html[data-v4] .atmos-sky[data-for="physical"]{background:linear-gradient(180deg,#dde7e6 310px,#f3f2ee 438px)}
+  html[data-v4] .atmos-sky[data-for="social"]{background:linear-gradient(180deg,#e5e4dc 310px,#f3f2ee 438px)}
+  html[data-v4] .atmos-sky[data-for="cognitive"]{background:linear-gradient(180deg,#dfe4ea 310px,#f3f2ee 438px)}
+  html[data-v4] .atmos-sky[data-for="spiritual"]{background:linear-gradient(180deg,#e8e2e8 310px,#f3f2ee 438px)}
+  html[data-v4] .atmos-sky[data-for="environmental"]{background:linear-gradient(180deg,#dfe7e1 310px,#f3f2ee 438px)}
+</style>
+<style id="bloom">
+  /* Opened lotus (Thriving, Flourishing) on v4: warm light from the centre and a few slow fireflies. Calm, not sparkly.
+     Positions come from the golden centre in the Rive renders, mapped onto the 352x251 canvas (contain fit, 0.2095 scale). */
+  .lotus-bloom{display:none}
+  html[data-v4] .lotus-bloom{display:block;position:absolute;left:140px;top:146px;width:0;height:0;z-index:2;pointer-events:none;
+    opacity:0;animation:bloom-in 1.6s ease 1.1s forwards}
+  html[data-v4] .lotus-bloom[data-stage="thriving"]{top:152px}
+  html[data-v4] .lotus-bloom[data-stage="flourishing"]{left:138px;top:139px}
+  .bloom-glow{position:absolute;left:-46px;top:-34px;width:92px;height:68px;border-radius:50%;mix-blend-mode:screen;
+    background:radial-gradient(closest-side,rgba(255,226,150,.75),rgba(255,214,130,.32) 45%,rgba(255,214,130,0) 100%);
+    animation:bloom-breathe 6s ease-in-out infinite}
+  .lotus-bloom[data-stage="thriving"] .bloom-glow{transform:scale(.8)}
+  .firefly{position:absolute;left:-1px;top:-1px;width:2px;height:2px;border-radius:50%;background:#fff3c4;
+    box-shadow:0 0 3px 1px rgba(255,220,130,.8),0 0 7px 2px rgba(255,214,120,.3);opacity:0;
+    animation:firefly var(--t,9s) ease-in-out var(--d,0s) infinite}
+  .firefly.f0{--x1:-34px;--y1:-30px;--x2:-20px;--y2:-52px;--t:9s;--d:0s}
+  .firefly.f1{--x1:30px;--y1:-26px;--x2:44px;--y2:-46px;--t:11s;--d:-3s}
+  .firefly.f2{--x1:-52px;--y1:-8px;--x2:-60px;--y2:-30px;--t:10s;--d:-6s}
+  .firefly.f3{--x1:50px;--y1:-4px;--x2:62px;--y2:-24px;--t:12s;--d:-1.5s}
+  .firefly.f4{--x1:-8px;--y1:-40px;--x2:6px;--y2:-66px;--t:13s;--d:-8s}
+  .firefly.f5{--x1:16px;--y1:-48px;--x2:-4px;--y2:-72px;--t:10s;--d:-4.5s}
+  .firefly.f6{--x1:-24px;--y1:-14px;--x2:-36px;--y2:-40px;--t:14s;--d:-10s}
+  .lotus-bloom[data-stage="thriving"] .firefly.f5,.lotus-bloom[data-stage="thriving"] .firefly.f6{display:none}
+  @keyframes bloom-in{to{opacity:1}}
+  @keyframes bloom-breathe{0%,100%{opacity:.7}50%{opacity:1}}
+  @keyframes firefly{
+    0%{transform:translate(calc(var(--x1) * .3),calc(var(--y1) * .3));opacity:0}
+    20%{opacity:.9}
+    45%{transform:translate(var(--x1),var(--y1));opacity:.35}
+    60%{opacity:.95}
+    85%{opacity:.5}
+    100%{transform:translate(var(--x2),var(--y2));opacity:0}}
+  @media (prefers-reduced-motion:reduce){
+    html[data-v4] .lotus-bloom{animation:none;opacity:1}
+    .bloom-glow{animation:none;opacity:.85}
+    .firefly{animation:none;opacity:.7;transform:translate(var(--x1),var(--y1))}}
+</style>
+<style id="v4-dots">
+  /* v4 switcher: pillars with data are solid ink, pillars still building are a solid muted fill, and only pillars with updates pulse */
+  html[data-v4] .pillar-stepper .stepper-dot:not(.has-data):not(.active) span{background:#a9b3b4;box-shadow:none}
+  html[data-v4] .pillar-stepper .stepper-dot.has-data span,
+  html[data-v4] .pillar-stepper .stepper-dot.new:not(.active) span,
+  html[data-v4] .pillar-stepper .stepper-dot.active.has-data span{background:var(--display-ink);box-shadow:none}
+  html[data-v4] .pillar-stepper .stepper-dot:not(.new) span::after{content:none}
+</style>
+<style id="v4-sheet">
+  /* v4 ladder sheet from Figma node 1000:8577: plain eyebrow, "Stages" title, ink names,
+     a down chevron, and a dashed grey rail into the stages above the client's current one */
+  html[data-v4] .sheet-pillar{font-size:16px;line-height:24px;color:#2c2b2a}
+  html[data-v4] .sheet-title{margin-top:8px;font-size:40px;line-height:44px;letter-spacing:-.4px;color:#1c3338}
+  html[data-v4] #ladderList{padding-top:24px}
+  html[data-v4] .lad-name{color:#1c3338}
+  html[data-v4] .lad-main{padding:12px 0 32px}
+  html[data-v4] .lad-step:last-child .lad-main{padding-bottom:60px}
+  html[data-v4] .lad-step:first-child .seg-top{height:6px}
+  html[data-v4] .lad-chev{display:none}
+  html[data-v4] .lad-chev-v4{display:block;width:24px;height:24px;flex-shrink:0;fill:#0e6075;transition:transform .4s cubic-bezier(.22,1,.36,1)}
+  html[data-v4] .lad-step.open .lad-chev-v4{transform:rotate(180deg)}
+  html[data-v4] .lad-step:not(:last-child) .lad-circle::after{width:5.33px;height:5.33px;bottom:-3.27px;margin-left:-2.67px}
+  /* Stages above the client's: no ring, grey dashed rail down to the current stage */
+  html[data-v4] .lad-step.above .lad-circle{border-color:transparent}
+  html[data-v4] .lad-step.above .lad-circle::after{background:#c6c3be}
+  html[data-v4] .lad-step.above .seg,
+  html[data-v4] .lad-step.above + .lad-step .seg-top{background:repeating-linear-gradient(180deg,#c6c3be 0 4.33px,transparent 4.33px 6.5px)}
+  html[data-v4] .lad-step.above + .lad-step:not(.above) .seg-top{height:14px}
+  html[data-v4] .lad-step.above + .lad-step:not(.above) .lad-main{padding-top:20px}
+  html[data-v4] .lad-circle img,html[data-v4] .lad-circle img.bud{width:44px;height:44px}
+  html[data-v4] .lad-circle img.small{width:30px;height:30px}
+  @media (prefers-reduced-motion:reduce){html[data-v4] .lad-chev-v4{transition:none}}
+</style>
+<style id="v4-back">
+  /* v4 header: a back arrow, not a close cross */
+  html[data-v4] .close-btn .icon-close{display:none}
+  html[data-v4] .close-btn .icon-back{display:block;stroke:#1c3338}
+  /* Sticky mini header: pillar name only, no icon */
+  html[data-v4] #miniTitleIcon{display:none}
+</style>
+<style id="next-step-arrow">
+  /* Next-step buttons use the same iOS chevron as the pillar switcher and ladder button */
+  html[data-layout="layered"] .next-step .go{display:none}
+  html[data-layout="layered"] .next-step .go-ios{width:20px;height:20px}
+</style>
+<style id="care-steps">
+  /* Needs Care next steps (v4): calm, optional, grouped by who you do them with */
+  .care-steps{display:none}
+  html[data-v4] .care-steps{display:flex;flex-direction:column;gap:8px}
+  .care-intro{font-size:16px;line-height:26px;color:var(--body);margin-bottom:8px}
+  .care-group{display:flex;flex-direction:column;gap:12px;margin-top:12px}
+  .care-group h3{font-size:17px;line-height:24px;font-weight:500;color:var(--ink)}
+  .care-list{display:flex;flex-direction:column;background:#fff;border-radius:20px;overflow:hidden;box-shadow:0 1px 2px rgba(31,41,46,.04)}
+  .care-row{display:flex;align-items:center;gap:14px;width:100%;padding:14px 16px;border:0;background:none;font:inherit;text-align:left;color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background .2s ease}
+  .care-row+.care-row{box-shadow:inset 0 1px 0 rgba(28,51,56,.07)}
+  button.care-row:hover{background:rgba(0,113,142,.04)}
+  button.care-row:focus-visible,.care-add:focus-visible{outline:2px solid #00718e;outline-offset:-2px;border-radius:12px}
+  .care-icon{width:40px;height:40px;flex-shrink:0;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:24px;color:#00718e;background:rgba(0,113,142,.07);font-variation-settings:'FILL' 0,'wght' 250,'GRAD' 0,'opsz' 24}
+  .care-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+  /* Text styles from the page: titles match the explainer toggles, details match the snapshot's small text */
+  .care-title{font-size:16px;line-height:24px;font-weight:500;color:var(--ink)}
+  .care-meta{font-size:13px;line-height:18px;color:var(--muted)}
+  .care-chev{width:20px;height:20px;flex-shrink:0;fill:#0e6075}
+  .care-add{display:flex;align-items:center;gap:4px;flex-shrink:0;height:36px;padding:0 14px 0 10px;border:1px solid rgba(0,113,142,.35);border-radius:99px;background:none;font:inherit;font-size:14px;font-weight:500;color:#00718e;cursor:pointer;transition:background .2s ease,color .2s ease,border-color .2s ease}
+  .care-add .material-symbols-outlined{font-size:18px;font-variation-settings:'FILL' 0,'wght' 300,'GRAD' 0,'opsz' 20}
+  .care-add[aria-pressed="true"]{background:#00718e;border-color:#00718e;color:#fff}
+  /* Horizontal clusters: each group is a row of compact cards that scrolls sideways and runs to the screen edge */
+  html[data-v4] .care-list{flex-direction:row;gap:12px;overflow-x:auto;overflow-y:hidden;margin:0 -24px;padding:2px 24px 10px;background:none;border-radius:0;box-shadow:none;
+    scroll-snap-type:x mandatory;scroll-padding:0 24px;overscroll-behavior-x:contain;scrollbar-width:none}
+  html[data-v4] .care-list::-webkit-scrollbar{display:none}
+  html[data-v4] .care-row{display:grid;grid-template-columns:40px 1fr;grid-template-rows:auto 1fr;grid-template-areas:"icon tail" "text text";row-gap:14px;column-gap:8px;align-items:start;
+    flex:0 0 168px;width:168px;min-height:0;padding:16px;background:#fff;border-radius:20px;box-shadow:0 1px 2px rgba(31,41,46,.04),0 6px 18px rgba(31,41,46,.05);scroll-snap-align:start}
+  html[data-v4] .care-row+.care-row{box-shadow:0 1px 2px rgba(31,41,46,.04),0 6px 18px rgba(31,41,46,.05)}
+  html[data-v4] button.care-row:hover{background:#fff;transform:translateY(-1px)}
+  html[data-v4] .care-row{transition:transform .2s ease}
+  html[data-v4] .care-icon{grid-area:icon}
+  html[data-v4] .care-text{grid-area:text;align-self:start}
+  html[data-v4] .care-chev,html[data-v4] .care-add{grid-area:tail;justify-self:end}
+  html[data-v4] .care-chev{width:18px;height:18px;margin-top:11px}
+  html[data-v4] .care-add{height:32px;padding:0 12px 0 8px;margin-top:4px}
+  html[data-v4] .care-group{margin-top:16px}
+</style>
+<style id="v4-sheet-tune">
+  /* Lighter snapshot divider */
+  html[data-v4] .snapshot-divider{background:rgba(28,51,56,.06)}
+  /* Stages sheet: more air above the eyebrow, and circle tints halfway to white so the lotus shapes read */
+  html[data-v4] .sheet-head{padding-top:22px}
+  html[data-v4] .sheet-title{margin-top:2px}
+  /* Explainer sections: the same iOS-style chevron as the Stages sheet, turning on open */
+  .about-chev-ios{display:none}
+  html[data-v4] .about-toggle .material-symbols-outlined{display:none}
+  html[data-v4] .about-chev-ios{display:block;width:24px;height:24px;flex-shrink:0;fill:#0e6075;transition:transform .3s cubic-bezier(.2,.8,.2,1)}
+  html[data-v4] .about-item.open .about-chev-ios{transform:rotate(180deg)}
+  @media (prefers-reduced-motion:reduce){html[data-v4] .about-chev-ios{transition:none}}
+  /* Circle outlines match the 1px rail */
+  html[data-v4] .ladder-sheet .lad-circle{border-width:1px}
+  html[data-v4][data-pillar="emotional"] .ladder-sheet .lad-circle{background:#f2eceb}
+  html[data-v4][data-pillar="physical"] .ladder-sheet .lad-circle{background:#e8efef}
+  html[data-v4][data-pillar="social"] .ladder-sheet .lad-circle{background:#eeeee8}
+  html[data-v4][data-pillar="cognitive"] .ladder-sheet .lad-circle{background:#eaeef2}
+  html[data-v4][data-pillar="spiritual"] .ladder-sheet .lad-circle{background:#f0ecf0}
+  html[data-v4][data-pillar="environmental"] .ladder-sheet .lad-circle{background:#eaefec}
+</style>
+<style id="title-ink-align">
+  /* Every title and heading in the one display ink (#1c3338), the colour of the stage name */
+  html[data-layout] .care-group h3,html[data-layout] .care-title,html[data-layout] .about-item-head,html[data-layout] .about-item-head button{color:var(--display-ink)}
+  /* Pillar arrows sit 3px in so their tips line up with the back arrow's tip above */
+  html[data-v4] .title-row .pillar-arrows{margin:0 -7px}
+  /* Card shadows need room inside the scroller, which clips them: pad the strip and pull it back with negative margins */
+  html[data-v4] .care-list{padding:12px 24px 28px;margin:-10px -24px -18px}
+  /* Care cards: tighter title leading, clear title-to-detail spacing, a little more air inside the card */
+  html[data-v4] .care-row{padding:18px 16px 20px;row-gap:18px}
+  html[data-v4] .care-text{gap:6px}
+  html[data-v4] .care-title{font-size:16px;line-height:20px;letter-spacing:-.005em;text-wrap:pretty}
+  /* Care section hierarchy: Lora section title like the sections below, body intro,
+     group names as bold paragraph text (16/26), and spacing does the rest */
+  html[data-v4] .care-steps{gap:0;margin-top:8px}
+  /* Empty-state pillars: the snapshot card already offers the ways to start, so the drawn-from chips would repeat them */
+  html[data-v4] .source-section.is-empty{display:none}
+  /* Card details in the paragraph colour */
+  html[data-v4] .care-meta{color:var(--body)}
+  /* Stages sheet rings: a 1.5px outside stroke drawn as a shadow. Browsers floor border widths to whole pixels, so a 1.5px border still showed as 1px */
+  html[data-v4] .ladder-sheet .lad-circle,html[data-v4] .ladder-sheet .lad-step.above .lad-circle{border:0;box-shadow:0 0 0 1.5px #c6c3be}
+  /* Progress: stages the client has reached (current and below) ring in teal like the solid rail; stages not reached stay beige like the dashed rail */
+  html[data-v4] .ladder-sheet .lad-step:not(.above) .lad-circle{box-shadow:0 0 0 1.5px #1b8297}
+  html[data-v4] .care-steps .section-title{margin:0}
+  html[data-v4] .care-intro{margin:12px 0 0}
+  html[data-v4] .care-group{gap:10px;margin-top:24px}
+  html[data-v4] .care-group h3{font-size:16px;line-height:26px;font-weight:500;color:var(--display-ink)}
+  /* Section titles below the snapshot: one shared sans style. Lora stays for the hero moments (pillar, stage, snapshot insight, sheet) */
+  html[data-v4] #pillarContent .section-title{font-family:'Inclusive Sans',sans-serif;font-size:20px;line-height:28px;font-weight:500;letter-spacing:-.005em;color:var(--display-ink)}
+  /* "Updated ... from ..." line under the stage name: same ink as the "Your wellness picture" header title */
+  html[data-layout] .state-meta .meta-layered,html[data-v4] .meta-layered{color:rgba(28,51,56,.72)}
+  /* Empty-state "What is X wellness?" link, in the same teal and weight as "Explore all stages" */
+  .about-jump{color:#00718e;font-weight:500;text-decoration:none}
+  .about-jump:hover{text-decoration:underline;text-underline-offset:3px}
+  .about-jump:focus-visible{outline:2px solid #00718e;outline-offset:2px;border-radius:4px}
+  /* Empty-state snapshot: more air between the "Your ... snapshot" header and "Taking shape" */
+  html[data-v4] .snapshot-taking-shape{margin-top:12px}
+  /* Filled steps icon leading the care section title */
+  html[data-v4] #careTitle{display:flex;align-items:center;gap:8px}
+  .care-title-icon{font-size:24px;line-height:1;color:var(--display-ink);font-variation-settings:'FILL' 1,'wght' 400,'GRAD' 0,'opsz' 24}
+  /* Mouse drag on the care rows */
+  @media (pointer:fine){html[data-v4] .care-list{cursor:grab}}
+  html[data-v4] .care-list.is-dragging{cursor:grabbing;scroll-snap-type:none;user-select:none}
+  html[data-v4] .care-list.is-dragging .care-row{pointer-events:none}
+  /* Next-step buttons: filled leading icons */
+  .next-step .material-symbols-outlined:first-child{font-variation-settings:'FILL' 1,'wght' 400,'GRAD' 0,'opsz' 20}
+  html[data-v4] .care-meta{font-size:13px;line-height:18px;text-wrap:pretty}
+</style>
+<style id="case-study-v4">.layout-switch{display:none!important}.snapshot-card{scroll-margin-top:112px}</style>
 </head>
 <body>
+
+<div class="layout-switch" role="tablist" aria-label="Hero layout">
+  <button type="button" role="tab" data-layout="centered" aria-selected="true">Centered</button>
+  <button type="button" role="tab" data-layout="offset" aria-selected="false">Offset</button>
+  <button type="button" role="tab" data-layout="layered" aria-selected="false">Layered</button>
+  <button type="button" role="tab" data-layout="atmosphere" aria-selected="false">Atmosphere</button>
+  <button type="button" role="tab" data-layout="v4" aria-selected="false">v4</button>
+</div>
 
 <div class="phone">
   <div class="status-bar">
@@ -616,38 +1342,107 @@ document.addEventListener('DOMContentLoaded',fit);addEventListener('resize',fit)
     </div>
   </div>
 
-  <div class="hero-backdrop" id="heroBackdrop"></div>
+  <!-- Compact header: the pillar title tucks in here once it scrolls away, so pillars can be switched from anywhere on the page -->
+  <div class="mini-header" id="miniHeader" aria-hidden="true" inert>
+    <div class="mini-inner">
+      <span class="mini-title"><svg id="miniTitleIcon" viewBox="0 0 48 48" aria-hidden="true"><path/></svg><span id="miniTitle"></span></span>
+      <div class="mini-arrows">
+        <button class="pillar-arrow" id="miniPrev" type="button"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M13 2.5 5.5 10l7.5 7.5"/></svg></button>
+        <button class="pillar-arrow" id="miniNext" type="button"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 2.5 14.5 10 7 17.5"/></svg></button>
+      </div>
+    </div>
+  </div>
+
+  <div class="hero-backdrop" id="heroBackdrop">
+    <!-- Atmosphere tab (proposal): each pillar gets its own light and one ambient detail; the lotus itself is unchanged -->
+    <div class="atmos" aria-hidden="true">
+      <div class="atmos-sky" data-for="emotional"></div><div class="atmos-sky" data-for="physical"></div><div class="atmos-sky" data-for="social"></div>
+      <div class="atmos-sky" data-for="cognitive"></div><div class="atmos-sky" data-for="environmental"></div><div class="atmos-sky" data-for="spiritual"></div>
+    </div>
+  </div>
+  <!-- Ambient details sit outside the backdrop's fade mask, which would wash out the water line -->
+  <div class="atmos atmos-layer" id="atmosLayer" aria-hidden="true">
+      <div class="atmos-scene" data-for="emotional">
+        <!-- A passing shower: rain for a few seconds, then it clears -->
+        <div class="rain-veil"></div>
+        <div class="rain">
+          <i class="drop" style="left:40px;top:440px;--d:0.95s;--w:65px"></i><i class="drop" style="left:199px;top:429px;--d:1.24s;--w:48px"></i><i class="drop" style="left:47px;top:429px;--d:1.32s;--w:48px"></i><i class="drop" style="left:95px;top:467px;--d:1.66s;--w:109px"></i>
+          <i class="drop" style="left:159px;top:487px;--d:1.95s;--w:141px"></i><i class="drop" style="left:120px;top:443px;--d:2.28s;--w:71px"></i><i class="drop" style="left:312px;top:434px;--d:2.26s;--w:55px"></i><i class="drop" style="left:150px;top:490px;--d:2.50s;--w:145px"></i>
+          <i class="drop" style="left:89px;top:429px;--d:2.83s;--w:48px"></i><i class="drop" style="left:228px;top:434px;--d:3.10s;--w:55px"></i><i class="drop" style="left:269px;top:442px;--d:3.26s;--w:69px"></i><i class="drop" style="left:333px;top:485px;--d:3.42s;--w:137px"></i>
+          <i class="drop" style="left:57px;top:446px;--d:3.80s;--w:74px"></i><i class="drop" style="left:192px;top:469px;--d:3.93s;--w:111px"></i><i class="drop" style="left:223px;top:496px;--d:4.04s;--w:154px"></i><i class="drop" style="left:231px;top:441px;--d:4.52s;--w:66px"></i>
+          <i class="drop" style="left:359px;top:499px;--d:4.66s;--w:160px"></i><i class="drop" style="left:270px;top:465px;--d:4.86s;--w:105px"></i><i class="drop" style="left:118px;top:498px;--d:5.14s;--w:158px"></i><i class="drop" style="left:183px;top:463px;--d:5.28s;--w:102px"></i>
+          <i class="drop" style="left:294px;top:429px;--d:5.45s;--w:48px"></i><i class="drop" style="left:332px;top:435px;--d:5.66s;--w:57px"></i>
+        </div>
+      </div>
+      <div class="atmos-scene" data-for="physical">
+        <i class="glint" style="left:58px;top:474px;--d:0s"></i><i class="glint" style="left:104px;top:492px;--d:1.1s"></i><i class="glint" style="left:301px;top:480px;--d:.5s"></i>
+        <i class="glint" style="left:338px;top:470px;--d:1.8s"></i><i class="glint" style="left:262px;top:497px;--d:2.6s"></i><i class="glint" style="left:150px;top:472px;--d:3.1s"></i>
+      </div>
+      <div class="atmos-scene" data-for="social">
+        <!-- Company in the distance: two lotuses further back, softened by depth -->
+        <img class="far-lotus" src="figma-assets/atmos-lotus-a.png" alt="" style="left:34px;top:336px;width:68px;--b:2.6px;--o:.62">
+        <img class="far-lotus" src="figma-assets/atmos-lotus-b.png" alt="" style="left:303px;top:344px;width:52px;--b:3.2px;--o:.55">
+      </div>
+      <div class="atmos-scene" data-for="cognitive"></div>
+      <div class="atmos-scene" data-for="environmental">
+        <!-- Distant rock shapes on the horizon, softened by depth. Grounded and still, without spelling out a pond -->
+        <svg class="rocks" viewBox="0 0 393 520"><g class="rock mid"><path transform="translate(26 412) scale(1.0)" d="M0 0L6-30 14-58 22-74 30-80 36-66 42-60 50-34 56 0Z"/><path class="echo" transform="translate(26 412) scale(1.0 -0.4)" d="M0 0L6-30 14-58 22-74 30-80 36-66 42-60 50-34 56 0Z"/></g><g class="rock near"><path transform="translate(-10 412) scale(1.1)" d="M0 0L10-12 24-18 40-16 52-10 60 0Z"/><path class="echo" transform="translate(-10 412) scale(1.1 -0.44000000000000006)" d="M0 0L10-12 24-18 40-16 52-10 60 0Z"/></g><g class="rock far"><path transform="translate(70 412) scale(0.55)" d="M0 0L8-20 20-36 34-42 44-38 52-46 62-40 74-22 82 0Z"/><path class="echo" transform="translate(70 412) scale(0.55 -0.22000000000000003)" d="M0 0L8-20 20-36 34-42 44-38 52-46 62-40 74-22 82 0Z"/></g><g class="rock mid"><path transform="translate(296 412) scale(1.05)" d="M0 0L8-20 20-36 34-42 44-38 52-46 62-40 74-22 82 0Z"/><path class="echo" transform="translate(296 412) scale(1.05 -0.42000000000000004)" d="M0 0L8-20 20-36 34-42 44-38 52-46 62-40 74-22 82 0Z"/></g><g class="rock far"><path transform="translate(346 412) scale(0.62)" d="M0 0L6-30 14-58 22-74 30-80 36-66 42-60 50-34 56 0Z"/><path class="echo" transform="translate(346 412) scale(0.62 -0.248)" d="M0 0L6-30 14-58 22-74 30-80 36-66 42-60 50-34 56 0Z"/></g><g class="rock far"><path transform="translate(268 412) scale(0.6)" d="M0 0L10-12 24-18 40-16 52-10 60 0Z"/><path class="echo" transform="translate(268 412) scale(0.6 -0.24)" d="M0 0L10-12 24-18 40-16 52-10 60 0Z"/></g></svg>
+      </div>
+      <div class="atmos-scene" data-for="spiritual">
+        <i class="mote" style="left:96px;top:330px;--d:0s"></i><i class="mote" style="left:292px;top:300px;--d:2.2s"></i><i class="mote" style="left:150px;top:252px;--d:4.1s"></i>
+        <i class="mote" style="left:250px;top:386px;--d:1.3s"></i><i class="mote" style="left:60px;top:420px;--d:5.4s"></i><i class="mote" style="left:330px;top:410px;--d:3.3s"></i>
+        <i class="mote" style="left:210px;top:226px;--d:6.2s"></i>
+      </div>
+  </div>
 
   <div class="scroll-body" id="scrollBody">
     <div class="app-header">
-      <button class="close-btn" title="Close (not wired in this POC)"><img src="figma-assets/detail-back-arrow.svg" alt="close"></button>
+      <button class="close-btn back-btn" type="button" aria-label="Back"><svg class="icon-back" viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 3 6.5 12l9 9"/></svg><svg class="icon-close" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      <span class="app-header-title">Your wellness picture</span>
     </div>
 
     <div class="page-title-row">
-      <h1>Your 6 Pillars Of Wellness</h1>
-    </div>
-
-    <div id="tabsStickSentinel" style="height:1px;"></div>
-    <div class="pillar-tabs-row">
-      <div class="tabs-row-blur">
-        <div class="tabs-row-blur-layer layer-1"></div>
-        <div class="tabs-row-blur-layer layer-2"></div>
-        <div class="tabs-row-blur-layer layer-3"></div>
+      <div class="context-row">
+        <span class="context-label">Your 6 pillars of wellness</span>
+        <span class="updates-note" id="updatesNote" hidden></span>
       </div>
-      <div class="pillar-tabs-scroll" id="tabsScroll"></div>
-      <div class="tabs-edge-blur left"></div>
-      <div class="tabs-edge-blur right"></div>
+      <div class="title-row">
+        <h1 class="pillar-title" aria-live="polite"><svg id="pillarTitleIcon" class="pillar-title-icon" viewBox="0 0 48 48" aria-hidden="true"><path/></svg><span id="pillarTitle"></span></h1>
+        <div class="pillar-arrows">
+          <button class="pillar-arrow" id="prevPillar" type="button"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M13 2.5 5.5 10l7.5 7.5"/></svg><svg class="arrow-ios" viewBox="0 0 24 24" aria-hidden="true"><path class="ios" d="M9.30775 18.6155L0 9.30775L9.30775 0L10.3712 1.0635L2.127 9.30775L10.3712 17.552L9.30775 18.6155Z" transform="translate(6.7 2.7)"/></svg></button>
+          <button class="pillar-arrow" id="nextPillar" type="button"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 2.5 14.5 10 7 17.5"/></svg><svg class="arrow-ios" viewBox="0 0 24 24" aria-hidden="true"><path class="ios" d="M1.06334 18.6155L10.3711 9.30775L1.06334 0L-0.000155449 1.0635L8.24409 9.30775L-0.000155449 17.552L1.06334 18.6155Z" transform="translate(6.9 2.7)"/></svg></button>
+        </div>
+      </div>
+      <div class="pillar-stepper" id="pillarStepper"></div>
     </div>
 
     <div id="pillarContent"></div>
   </div>
+
+  <div class="sheet-scrim" id="ladderScrim"></div>
+  <section class="ladder-sheet" id="ladderSheet" role="dialog" aria-modal="true" aria-labelledby="ladderTitle" aria-hidden="true">
+    <div class="sheet-grab" id="ladderGrab"><span></span></div>
+    <button class="sheet-close" id="ladderClose" type="button" aria-label="Close ladder"><span class="material-symbols-outlined" aria-hidden="true">close</span></button>
+    <div class="sheet-scroll" id="ladderScroll">
+      <div class="sheet-head" id="ladderHead">
+        <div class="sheet-pillar" id="ladderPillar"></div>
+        <h2 class="sheet-title" id="ladderTitle">Ladder breakdown</h2>
+      </div>
+      <div id="ladderList"></div>
+    </div>
+  </section>
 
   <div class="home-indicator-wrapper">
     <div class="home-indicator"></div>
   </div>
 </div>
 
+<!-- canvas-single bundles the runtime engine inside the script; the artifact blocks the separate .wasm fetch the plain build makes -->
+<script src="https://cdn.jsdelivr.net/npm/@rive-app/canvas-single@2.55.1/rive.js"></script>
+<script src="figma-assets/lotus-riv.js"></script>
 <script src="figma-assets/pillar-data.js"></script>
+<script src="figma-assets/ladder-data.js"></script>
+<script src="figma-assets/ladder-v2.js"></script>
 <script>
 /* ── Per-pillar detail copy + leaf art (the parts pillar-data.js doesn't
    already cover). Mirrors the 6 standalone pillar-detail-*.html pages —
@@ -661,7 +1456,7 @@ var PILLAR_DETAIL = {
     about: {
       reflects: "Understanding what your emotions are telling you, and building the awareness to respond instead of react.",
       notice: "As you pay attention to this area, you may start to spot patterns: emotions that tend to follow certain situations, people, or times of day. That awareness itself is progress.",
-      connects: "Emotional awareness is the foundation that everything else builds on. When you can recognize what you're feeling, and understand why, you're better equipped to manage stress, make decisions, and bounce back from hard moments. This isn't about being positive all the time. It's about developing a clearer relationship with your own emotional experience so that feelings become useful information rather than something to push through. When emotional wellness is strong, people tend to see downstream improvements in their relationships, their physical health, and their ability to stay motivated, even on difficult days.",
+      connects: "Emotional awareness is the foundation that everything else builds on. When you can recognize what you're feeling, and understand why, you're better equipped to manage stress, make decisions, and bounce back from hard moments.\n\nThis isn't about being positive all the time. It's about developing a clearer relationship with your own emotional experience so that feelings become useful information rather than something to push through. When emotional wellness is strong, people tend to see downstream improvements in their relationships, their physical health, and their ability to stay motivated, even on difficult days.",
       shapesIntro: "This comes through most clearly when you name a feeling and what triggered it, not just that you felt \"bad\" or \"fine,\" but what was actually happening. Mentioning what you tried, and whether it worked, helps too.",
       quotes: ["I felt anxious all morning and couldn't figure out why.", "Started noticing I feel better on days I actually name what's bothering me.", "Caught myself getting worked up and stopped before I said something I'd regret."]
     }
@@ -729,7 +1524,31 @@ var selectedPillar = (function(){var p=new URLSearchParams(location.search).get(
 
 // Placeholder recalculation date shown under the state title. Real
 // implementation reads this per pillar from the scoring service.
-var PILLAR_UPDATED_ON = 'Mar 11, 2026';
+var PILLAR_UPDATED_ON = 'Mar 11 2026';
+// Placeholder prior state, shown as "Previously “…”" under the state title.
+// Pillars without an entry (or without data) skip that part of the line.
+var PILLAR_PREVIOUS = { emotional: 'Thriving', physical: 'Emerging', social: 'Needs Care', cognitive: 'Emerging' };
+
+/* Curly quotes and apostrophes for display copy */
+function smart(s) {
+  if (!s) return s;
+  var open = true;
+  return s.replace(/"/g, function() { var q = open ? '\u201C' : '\u201D'; open = !open; return q; }).replace(/'/g, '\u2019');
+}
+/* Copy with a blank line in it renders as separate paragraphs */
+function paras(s) {
+  return smart(s).split(/\n\n+/).map(function(p) { return '<p>' + p + '</p>'; }).join('');
+}
+
+var PLUS_SVG = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 6.5v11M6.5 12h11" stroke="#004455" stroke-width="1.5" stroke-linecap="round"/></svg>';
+
+/* "N updated" under the tabs: how many pillars still have an unseen insight */
+function renderUpdatesNote() {
+  var el = document.getElementById('updatesNote');
+  var n = Object.keys(newInsightPillars).length;
+  el.hidden = n === 0;
+  el.textContent = n + ' updated';
+}
 
 /* Pillars with a new insight the user hasn't seen yet — drives the
    pulsing dot on the tab. Held in memory (not localStorage) on purpose:
@@ -739,35 +1558,74 @@ var PILLAR_UPDATED_ON = 'Mar 11, 2026';
    Excludes 'emotional', which is already open on load. */
 var newInsightPillars = { physical: true, social: true, cognitive: true };
 
+/* The pillar on screen whose insight is still fresh: it shows the "New insights" badge
+   (Layered layout, 972:5962) until another pillar is opened. Emotional opens on load with one. */
+var freshInsight = 'emotional';
+
 function hasUnreadData(slug) {
   return !!newInsightPillars[slug];
 }
 
+/* Header from Figma "iris-same data — refined" (node 945:4384), 2026-12-15:
+   the pillar's icon and name, previous/next arrows, and one dot per pillar.
+   The dots are built once and only their classes change, so the active
+   pill can slide between them. */
+/* Paths copied from figma-assets/pillar-icon-*.svg (48px grid) */
+var PILLAR_ICON_PATHS = {
+"emotional": "M24 39.3L22.7435 38.1485C19.4248 35.1162 16.6843 32.5147 14.522 30.344C12.3593 28.1737 10.6465 26.2613 9.3835 24.607C8.12017 22.9527 7.24033 21.4608 6.744 20.1315C6.248 18.8022 6 17.4763 6 16.154C6 13.652 6.84917 11.5508 8.5475 9.8505C10.2458 8.15017 12.3453 7.3 14.846 7.3C16.6477 7.3 18.3272 7.77567 19.8845 8.727C21.4418 9.67833 22.8137 11.0668 24 12.8925C25.2513 11.0342 26.642 9.6375 28.172 8.7025C29.702 7.7675 31.3627 7.3 33.154 7.3C35.6547 7.3 37.7542 8.15017 39.4525 9.8505C41.1508 11.5508 42 13.652 42 16.154C42 17.4763 41.752 18.8022 41.256 20.1315C40.7597 21.4608 39.8808 22.9508 38.6195 24.6015C37.3582 26.2522 35.6475 28.1645 33.4875 30.3385C31.3275 32.5128 28.5838 35.1162 25.2565 38.1485L24 39.3ZM24 37.0205C27.249 34.0658 29.9227 31.5348 32.021 29.4275C34.119 27.3202 35.7832 25.4827 37.0135 23.915C38.2438 22.3477 39.1005 20.9585 39.5835 19.7475C40.0662 18.5362 40.3075 17.3398 40.3075 16.1585C40.3075 14.1075 39.6272 12.4003 38.2665 11.037C36.9058 9.674 35.2042 8.9925 33.1615 8.9925C31.5028 8.9925 29.9832 9.4725 28.6025 10.4325C27.2222 11.3928 25.9435 12.8708 24.7665 14.8665H23.2255C22.0282 12.8675 20.7417 11.3887 19.366 10.43C17.99 9.47167 16.4808 8.9925 14.8385 8.9925C12.8215 8.9925 11.1262 9.674 9.7525 11.037C8.37917 12.4003 7.6925 14.1123 7.6925 16.173C7.6925 17.3493 7.93533 18.5435 8.421 19.7555C8.90633 20.9678 9.75833 22.3577 10.977 23.925C12.1957 25.492 13.8615 27.3248 15.9745 29.4235C18.0872 31.5225 20.7623 34.0548 24 37.0205Z",
+"physical": "M14 42V34.477C12.1 32.7437 10.625 30.7955 9.575 28.6325C8.525 26.4698 8 24.2497 8 21.972C8 17.5353 9.5555 13.7642 12.6665 10.6585C15.7778 7.55283 19.5557 6 24 6C27.6027 6 30.8585 7.09683 33.7675 9.2905C36.6765 11.4842 38.563 14.3168 39.427 17.7885L41.5495 26.1995C41.6602 26.6638 41.5745 27.08 41.2925 27.448C41.0105 27.816 40.6215 28 40.1255 28H36V35.077C36 35.8677 35.7105 36.5525 35.1315 37.1315C34.5525 37.7105 33.8677 38 33.077 38H28V42H26.3075V36.3075H33.077C33.436 36.3075 33.7308 36.1922 33.9615 35.9615C34.1922 35.7308 34.3075 35.436 34.3075 35.077V26.3075H39.805L37.8 18.1605C37.0283 15.0365 35.3472 12.5108 32.7565 10.5835C30.1658 8.65617 27.247 7.6925 24 7.6925C20.0323 7.6925 16.6558 9.07233 13.8705 11.832C11.0852 14.592 9.6925 17.9557 9.6925 21.923C9.6925 23.9803 10.1125 25.9247 10.9525 27.756C11.7925 29.587 12.9742 31.209 14.4975 32.622L15.6925 33.746V42H14ZM19.546 42H21.2385L22.381 30.846H28.846V29.154H22.573L23.098 24.176C23.166 23.357 23.4977 22.6742 24.093 22.1275C24.6883 21.5808 25.392 21.3075 26.204 21.3075H33V19.6155H26.254C24.9863 19.6155 23.8942 20.0317 22.9775 20.864C22.0605 21.6963 21.5372 22.7365 21.4075 23.9845L19.546 42Z",
+"social": "M18.0125 31.4C18.9145 31.4 19.6712 31.0902 20.2825 30.4705C20.8942 29.8505 21.2 29.0895 21.2 28.1875C21.2 27.2855 20.8902 26.5288 20.2705 25.9175C19.6505 25.3058 18.8895 25 17.9875 25C17.0855 25 16.3288 25.3098 15.7175 25.9295C15.1058 26.5495 14.8 27.3105 14.8 28.2125C14.8 29.1145 15.1098 29.8712 15.7295 30.4825C16.3495 31.0942 17.1105 31.4 18.0125 31.4ZM32.2825 30.4705C32.8942 29.8505 33.2 29.0895 33.2 28.1875C33.2 27.2855 32.8902 26.5288 32.2705 25.9175C31.6505 25.3058 30.8895 25 29.9875 25C29.0855 25 28.3288 25.3098 27.7175 25.9295C27.1058 26.5495 26.8 27.3105 26.8 28.2125C26.8 29.1145 27.1098 29.8712 27.7295 30.4825C28.3495 31.0942 29.1105 31.4 30.0125 31.4C30.9145 31.4 31.6712 31.0902 32.2825 30.4705ZM26.2825 20.2705C26.8942 19.6505 27.2 18.8895 27.2 17.9875C27.2 17.0855 26.8902 16.3288 26.2705 15.7175C25.6505 15.1058 24.8895 14.8 23.9875 14.8C23.0855 14.8 22.3288 15.1098 21.7175 15.7295C21.1058 16.3495 20.8 17.1105 20.8 18.0125C20.8 18.9145 21.1098 19.6712 21.7295 20.2825C22.3495 20.8942 23.1105 21.2 24.0125 21.2C24.9145 21.2 25.6712 20.8902 26.2825 20.2705ZM24.0205 41.2C21.6555 41.2 19.4273 40.7527 17.336 39.858C15.245 38.9633 13.414 37.7313 11.843 36.162C10.272 34.5927 9.03883 32.764 8.1435 30.676C7.24783 28.5883 6.8 26.3577 6.8 23.984C6.8 21.61 7.24733 19.3857 8.142 17.311C9.03667 15.2367 10.2687 13.414 11.838 11.843C13.4073 10.272 15.236 9.03883 17.324 8.1435C19.4117 7.24783 21.6423 6.8 24.016 6.8C26.39 6.8 28.6143 7.24733 30.689 8.142C32.7633 9.03667 34.586 10.2687 36.157 11.838C37.728 13.4073 38.9612 15.232 39.8565 17.312C40.7522 19.392 41.2 21.6145 41.2 23.9795C41.2 26.3445 40.7527 28.5727 39.858 30.664C38.9633 32.755 37.7313 34.586 36.162 36.157C34.5927 37.728 32.768 38.9612 30.688 39.8565C28.608 40.7522 26.3855 41.2 24.0205 41.2ZM24 39.6C28.3333 39.6 32.0167 38.0833 35.05 35.05C38.0833 32.0167 39.6 28.3333 39.6 24C39.6 19.6667 38.0833 15.9833 35.05 12.95C32.0167 9.91667 28.3333 8.4 24 8.4C19.6667 8.4 15.9833 9.91667 12.95 12.95C9.91667 15.9833 8.4 19.6667 8.4 24C8.4 28.3333 9.91667 32.0167 12.95 35.05C15.9833 38.0833 19.6667 39.6 24 39.6Z",
+"cognitive": "M19.436 40.3845C17.941 40.3845 16.664 39.8548 15.605 38.7955C14.546 37.7362 13.9845 36.4765 13.9205 35.0165C12.2762 34.7568 10.904 33.9808 9.804 32.6885C8.704 31.3962 8.154 29.871 8.154 28.113C8.154 27.4953 8.23283 26.8875 8.3905 26.2895C8.54817 25.6915 8.78467 25.1275 9.1 24.5975C8.65633 24.0058 8.32367 23.3645 8.102 22.6735C7.88 21.9822 7.769 21.2405 7.769 20.4485C7.769 18.6668 8.369 17.1262 9.569 15.8265C10.769 14.5268 12.2447 13.7847 13.996 13.6C13.9877 13.4973 13.9792 13.3948 13.9705 13.2925C13.9618 13.1898 13.9575 13.0743 13.9575 12.946C13.9755 11.4257 14.5137 10.1443 15.572 9.102C16.63 8.05966 17.9205 7.5385 19.4435 7.5385C20.4452 7.5385 21.2847 7.732 21.962 8.119C22.6393 8.50633 23.3187 9.08933 24 9.868C24.7043 9.08933 25.3817 8.50633 26.032 8.119C26.6823 7.732 27.5212 7.5385 28.5485 7.5385C30.0132 7.5385 31.2753 8.06533 32.335 9.119C33.3947 10.173 33.936 11.4475 33.959 12.9425V13.3015C33.959 13.4125 33.9462 13.5107 33.9205 13.596C35.6768 13.7533 37.1677 14.482 38.393 15.782C39.6183 17.082 40.231 18.6375 40.231 20.4485C40.231 21.2405 40.108 21.9877 39.862 22.69C39.6163 23.3923 39.2803 24.0307 38.854 24.605C39.1693 25.1557 39.4135 25.734 39.5865 26.34C39.7595 26.9463 39.846 27.5647 39.846 28.195C39.846 29.964 39.2953 31.4847 38.194 32.757C37.093 34.0293 35.7073 34.7825 34.037 35.0165C33.973 36.4765 33.4173 37.7362 32.37 38.7955C31.3223 39.8548 30.0622 40.3845 28.5895 40.3845C27.5172 40.3845 26.6615 40.1928 26.0225 39.8095C25.3835 39.4262 24.7093 38.8323 24 38.028C23.288 38.8323 22.6068 39.4262 21.9565 39.8095C21.3062 40.1928 20.466 40.3845 19.436 40.3845ZM24.846 12.8845V35.0385C24.846 36.0562 25.2117 36.9195 25.943 37.6285C26.674 38.3378 27.5643 38.6925 28.614 38.6925C29.6167 38.6925 30.4738 38.3267 31.1855 37.595C31.8968 36.8633 32.2845 36.0172 32.3485 35.0565C31.3392 34.9692 30.404 34.6835 29.543 34.1995C28.682 33.7152 27.9668 33.064 27.3975 32.246C27.2282 32.0597 27.1637 31.8567 27.204 31.637C27.2443 31.4173 27.3682 31.2315 27.5755 31.0795C27.7792 30.9275 27.9957 30.8715 28.225 30.9115C28.4543 30.9518 28.6397 31.0758 28.781 31.2835C29.2517 31.9808 29.8567 32.51 30.596 32.871C31.3353 33.2323 32.123 33.413 32.959 33.413C34.4267 33.413 35.6593 32.9165 36.657 31.9235C37.655 30.9308 38.154 29.688 38.154 28.195C38.154 27.8027 38.1097 27.4175 38.021 27.0395C37.9327 26.6618 37.8082 26.2828 37.6475 25.9025C37.0758 26.3708 36.4222 26.735 35.6865 26.995C34.9512 27.2547 34.1838 27.3845 33.3845 27.3845C33.1388 27.3845 32.9365 27.3048 32.7775 27.1455C32.6182 26.9862 32.5385 26.7833 32.5385 26.537C32.5385 26.291 32.6182 26.0887 32.7775 25.93C32.9365 25.7717 33.1388 25.6925 33.3845 25.6925C34.8352 25.6925 36.0568 25.1867 37.0495 24.175C38.0422 23.1633 38.5385 21.9212 38.5385 20.4485C38.5385 19.0382 38.0455 17.8333 37.0595 16.834C36.0738 15.8343 34.8865 15.3025 33.4975 15.2385C33.2042 15.9292 32.7847 16.5315 32.239 17.0455C31.6933 17.5595 31.0672 17.9525 30.3605 18.2245C30.1465 18.2995 29.9348 18.2927 29.7255 18.204C29.5158 18.115 29.3808 17.9593 29.3205 17.737C29.2528 17.5233 29.2573 17.3102 29.334 17.0975C29.4103 16.8845 29.5682 16.7358 29.8075 16.6515C30.5622 16.3855 31.1607 15.9205 31.603 15.2565C32.0453 14.5925 32.2665 13.8442 32.2665 13.0115C32.2665 11.9672 31.9037 11.076 31.178 10.338C30.4523 9.6 29.5777 9.231 28.554 9.231C27.5307 9.231 26.6568 9.5855 25.9325 10.2945C25.2082 11.0035 24.846 11.8668 24.846 12.8845ZM23.154 35.0385V12.8845C23.154 11.8668 22.7923 11.0035 22.069 10.2945C21.3457 9.5855 20.4698 9.231 19.4415 9.231C18.4182 9.231 17.5387 9.6005 16.803 10.3395C16.0677 11.0785 15.7 11.9757 15.7 13.031C15.7 13.865 15.9235 14.6092 16.3705 15.2635C16.8175 15.9178 17.4098 16.3693 18.1475 16.618C18.3782 16.7027 18.5465 16.8492 18.6525 17.0575C18.7585 17.2662 18.78 17.4775 18.717 17.6915C18.6197 17.9108 18.4605 18.0698 18.2395 18.1685C18.0182 18.2672 17.7878 18.2703 17.5485 18.178C16.8418 17.9113 16.2212 17.5275 15.6865 17.0265C15.1518 16.5252 14.7293 15.9292 14.419 15.2385C13.0637 15.3248 11.8985 15.8657 10.9235 16.861C9.94883 17.8563 9.4615 19.0563 9.4615 20.461C9.4615 21.9253 9.95783 23.1633 10.9505 24.175C11.9432 25.1867 13.1648 25.6925 14.6155 25.6925C14.8612 25.6925 15.0635 25.7722 15.2225 25.9315C15.3818 26.0908 15.4615 26.2937 15.4615 26.54C15.4615 26.786 15.3818 26.9883 15.2225 27.147C15.0635 27.3053 14.8612 27.3845 14.6155 27.3845C13.8162 27.3845 13.0488 27.2533 12.3135 26.991C11.5778 26.7287 10.9242 26.3658 10.3525 25.9025C10.1868 26.2725 10.061 26.6408 9.975 27.0075C9.889 27.3742 9.846 27.7537 9.846 28.146C9.846 29.6393 10.3437 30.8905 11.339 31.8995C12.3343 32.9085 13.5572 33.413 15.0075 33.413C15.8632 33.413 16.6537 33.2247 17.379 32.848C18.104 32.4717 18.7148 31.9502 19.2115 31.2835C19.3525 31.0982 19.539 30.9798 19.771 30.9285C20.003 30.8772 20.2182 30.9212 20.4165 31.0605C20.5978 31.2168 20.711 31.4082 20.756 31.6345C20.8007 31.8612 20.747 32.065 20.595 32.246C20 33.064 19.2727 33.7158 18.413 34.2015C17.553 34.6868 16.6268 34.9645 15.6345 35.0345C15.6815 36.0125 16.0722 36.8667 16.8065 37.597C17.5405 38.3273 18.4115 38.6925 19.4195 38.6925C20.4518 38.6925 21.3323 38.3378 22.061 37.6285C22.7897 36.9195 23.154 36.0562 23.154 35.0385Z",
+"environmental": "M17.3885 40.4615H30.573C30.8807 40.4615 31.1563 40.3653 31.4 40.173C31.6437 39.9807 31.8167 39.7435 31.919 39.4615L34.396 29.577H13.527L16.0425 39.4615C16.1192 39.7435 16.2793 39.9807 16.523 40.173C16.7667 40.3653 17.0552 40.4615 17.3885 40.4615ZM17.3885 42C16.7218 42 16.1298 41.8038 15.6125 41.4115C15.0955 41.0192 14.7337 40.5038 14.527 39.8655L11.927 29.577H35.996L33.396 39.8655C33.1897 40.4782 32.8278 40.987 32.3105 41.392C31.7932 41.7973 31.214 42 30.573 42H17.3885ZM10.923 28.0385H37.077C37.4873 28.0385 37.8207 27.9103 38.077 27.654C38.3333 27.3973 38.4615 27.0768 38.4615 26.6925V22.8075H9.5385V26.6925C9.5385 27.0768 9.67317 27.3973 9.9425 27.654C10.2115 27.9103 10.5383 28.0385 10.923 28.0385ZM23.973 16.219C23.973 13.678 25.0435 11.4262 27.1845 9.4635C29.3255 7.5005 31.6832 6.35883 34.2575 6.0385C33.9268 8.40517 32.8487 10.5482 31.023 12.4675C29.1973 14.3865 27.1 15.6088 24.731 16.1345V21.269H40V26.6925C40 27.4662 39.7127 28.1403 39.138 28.715C38.5633 29.2897 37.8763 29.577 37.077 29.577H10.923C10.1237 29.577 9.43667 29.2897 8.862 28.715C8.28733 28.1403 8 27.4662 8 26.6925V21.269H23.1925V16.1345C20.8232 15.6088 18.734 14.3928 16.925 12.4865C15.116 10.5802 14.0295 8.43083 13.6655 6.0385C16.2142 6.35883 18.5693 7.505 20.731 9.477C22.8923 11.4487 23.973 13.696 23.973 16.219Z",
+"spiritual": "M39.9425 34.3655L35.9655 30.35L37.0925 29.223L41.1075 33.2L39.9425 34.3655ZM34.25 13.496L33.123 12.419L37.1 8.4425L38.2655 9.569L34.25 13.496ZM13.75 13.5345L9.773 9.519L10.9 8.3925L14.9155 12.369L13.75 13.5345ZM8.019 34.3655L6.8925 33.2L10.869 29.273L12.0345 30.35L8.019 34.3655ZM15.831 35.4155L24 30.577L32.2575 35.454L30.096 26.2925L37.1845 20.2345L27.796 19.3925L24 10.696L20.2425 19.3925L10.854 20.196L17.9925 26.2925L15.831 35.4155ZM13.381 38.75L16.223 26.95L6.8 18.9615L19.1385 17.9155L24 6.75L28.9 17.9655L41.2385 18.9615L31.8155 26.95L34.6575 38.75L24 32.469L13.381 38.75Z"
+};
+
 function renderTabs() {
-  var scroll = document.getElementById('tabsScroll');
-  scroll.innerHTML = PILLAR_ORDER.map(function(slug) {
-    var pillar = PILLARS[slug];
-    var active = slug === selectedPillar;
-    var dot = '<span class="unread-dot' + (hasUnreadData(slug) ? ' visible' : '') + '"></span>';
-    return '<button class="pillar-tab' + (active ? ' active' : '') + '" data-pillar="' + slug + '">' +
-      '<img data-pillar-icon="' + slug + '" alt="">' +
-      '<span>' + pillar.name + '</span>' + dot +
-      '</button>';
-  }).join('');
-  applyPillarIcons();
-  scroll.querySelectorAll('.pillar-tab').forEach(function(btn) {
-    btn.addEventListener('click', function() { selectPillar(btn.dataset.pillar); });
+  var pillar = PILLARS[selectedPillar];
+  document.getElementById('pillarTitle').textContent = pillar.name;
+  // Drawn inline from the icon files' own paths so it takes the title's teal
+  document.querySelector('#pillarTitleIcon path').setAttribute('d', PILLAR_ICON_PATHS[selectedPillar]);
+  var stepper = document.getElementById('pillarStepper');
+  if (!stepper.children.length) {
+    stepper.innerHTML = PILLAR_ORDER.map(function(slug) {
+      return '<button class="stepper-dot" type="button" data-pillar="' + slug + '"><span></span></button>';
+    }).join('');
+    stepper.querySelectorAll('.stepper-dot').forEach(function(btn) {
+      btn.addEventListener('click', function() {
+        var from = PILLAR_ORDER.indexOf(selectedPillar), to = PILLAR_ORDER.indexOf(btn.dataset.pillar);
+        selectPillar(btn.dataset.pillar, to > from ? 1 : -1);
+      });
+    });
+    document.getElementById('prevPillar').addEventListener('click', function() { stepPillar(-1); });
+    document.getElementById('nextPillar').addEventListener('click', function() { stepPillar(1); });
+    document.getElementById('miniPrev').addEventListener('click', function() { stepPillar(-1); });
+    document.getElementById('miniNext').addEventListener('click', function() { stepPillar(1); });
+  }
+  stepper.querySelectorAll('.stepper-dot').forEach(function(btn) {
+    var slug = btn.dataset.pillar, active = slug === selectedPillar;
+    btn.classList.toggle('active', active);
+    btn.classList.toggle('new', hasUnreadData(slug));
+    btn.classList.toggle('has-data', PILLARS[slug].state !== null);
+    btn.setAttribute('aria-label', PILLARS[slug].name + (hasUnreadData(slug) ? ', new insight' : ''));
+    if (active) btn.setAttribute('aria-current', 'page'); else btn.removeAttribute('aria-current');
   });
-  centerActiveTab();
+  var i = PILLAR_ORDER.indexOf(selectedPillar);
+  document.getElementById('prevPillar').setAttribute('aria-label', 'Previous pillar: ' + PILLARS[PILLAR_ORDER[(i + 5) % 6]].name);
+  document.getElementById('nextPillar').setAttribute('aria-label', 'Next pillar: ' + PILLARS[PILLAR_ORDER[(i + 1) % 6]].name);
+  document.getElementById('miniTitle').textContent = pillar.name;
+  document.querySelector('#miniTitleIcon path').setAttribute('d', PILLAR_ICON_PATHS[selectedPillar]);
+  document.getElementById('miniPrev').setAttribute('aria-label', 'Previous pillar: ' + PILLARS[PILLAR_ORDER[(i + 5) % 6]].name);
+  document.getElementById('miniNext').setAttribute('aria-label', 'Next pillar: ' + PILLARS[PILLAR_ORDER[(i + 1) % 6]].name);
+  applyPillarIcons();
+  renderUpdatesNote();
 }
 
-function centerActiveTab() {
-  var scroll = document.getElementById('tabsScroll');
-  var active = scroll.querySelector('.pillar-tab.active');
-  if (!active) return;
-  scroll.scrollLeft = active.offsetLeft + active.offsetWidth / 2 - scroll.clientWidth / 2;
+function stepPillar(dir) {
+  var i = PILLAR_ORDER.indexOf(selectedPillar);
+  selectPillar(PILLAR_ORDER[(i + dir + 6) % 6], dir);
 }
 
+var LADDER_STATES = ['Still Building', 'Needs Care', 'Emerging', 'Growing', 'Thriving', 'Flourishing'];
 var LOTUS_BY_STATE = {
   'Still Building': 'figma-assets/lotus-stillbuilding.png',
   'Needs Care': 'figma-assets/lotus-needscare.png',
@@ -841,6 +1699,267 @@ function waterShadowOpacity(scale) {
   return Math.min(WATER_SHADOW_MAX_OPACITY, Math.max(WATER_SHADOW_MIN_OPACITY, o));
 }
 
+/* ── Rive lotus ──
+   One Rive instance for the whole session. Each render moves its canvas
+   into the new header slot, sets the view model's step, and fires the
+   "open" trigger so the flower unfurls as the pillar loads. The first
+   load opens on its own. */
+var RIVE_STEP_BY_STATE = {
+  'Still Building': 0, 'Needs Care': 1, 'Emerging': 2,
+  'Growing': 3, 'Thriving': 4, 'Flourishing': 5
+};
+var riveLotus = null, riveCanvas = null, riveVm = null, riveFirst = true;
+var reduceMotionQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+
+// Hero layout: "centered" (965:5311) or "offset" (945:4384). The offset lotus leans
+// 11.65 degrees toward the middle of the screen through the Rive file's tilt property.
+var LAYOUT_TILT = { centered: 0, offset: 11.65, layered: 0, atmosphere: 0, v4: 0 };
+// Atmosphere is the Layered layout plus a per-pillar setting (proposal)
+var LAYOUT_BASE = { atmosphere: 'layered', v4: 'layered' };
+// v4 is Atmosphere with the v4 lotus art (Lotus-Rive-v4), same rig and animations
+function isAtmos(n) { return n === 'atmosphere' || n === 'v4'; } // v4 keeps only the pillar sky colors
+// The layered layout runs its own Rive file, built from the per-petal PNG layers
+// (Lotus-Rive-Layers) with the same bones, float, ripples and opening. Loaded on first use.
+var LAYOUT_RIV = { layered: 'LOTUS_LAYERS_RIV_B64', atmosphere: 'LOTUS_LAYERS_RIV_B64', v4: 'LOTUS_V4_RIV_B64' };
+var LAYOUT_RIV_SRC = { LOTUS_LAYERS_RIV_B64: 'figma-assets/lotus-layers-riv.js', LOTUS_V4_RIV_B64: 'figma-assets/lotus-v4-riv.js' };
+var riveFileKey = null, riveLastState = null, rivLoading = {};
+function rivKey() { return LAYOUT_RIV[heroLayout] || 'LOTUS_RIV_B64'; }
+function loadRiv(key, done) {
+  if (window[key]) return done();
+  if (rivLoading[key]) return rivLoading[key].push(done);
+  rivLoading[key] = [done];
+  var sc = document.createElement('script');
+  sc.src = LAYOUT_RIV_SRC[key];
+  sc.onload = function() { var q = rivLoading[key]; rivLoading[key] = null; q.forEach(function(f) { f(); }); };
+  document.head.appendChild(sc);
+}
+var heroLayout = 'v4';
+try { var savedLayout = null; if (LAYOUT_TILT.hasOwnProperty(savedLayout)) heroLayout = savedLayout; } catch (e) {}
+document.documentElement.setAttribute('data-layout', LAYOUT_BASE[heroLayout] || heroLayout);
+document.documentElement.toggleAttribute('data-atmos', isAtmos(heroLayout));
+document.documentElement.toggleAttribute('data-v4', heroLayout === 'v4');
+function riveTilt() {
+  if (!riveVm) return;
+  var tilt = riveVm.number('tilt');
+  if (tilt) tilt.value = LAYOUT_TILT[heroLayout];
+}
+// Atmosphere, Physical (proposal): the flower sways side to side from the waterline (and ripples on each dip), on top of
+// its usual float. Drives the layered Rive file's `sway` number (degrees); eases in and out.
+var swayAmp = 0, mirrorAmp = 0, swayT0 = performance.now();
+// Cognitive arrival: the lotus racks into focus, overshooting once like a lens finding it
+function focusPull() {
+  var c = document.querySelector('#pillarContent .rive-lotus');
+  if (!c || !c.animate || (reduceMotionQuery && reduceMotionQuery.matches)) return;
+  c.animate([{ filter: 'blur(6px)' }, { filter: 'blur(0px)', offset: .45 }, { filter: 'blur(2px)', offset: .65 }, { filter: 'blur(0px)' }],
+    { duration: 1800, easing: 'ease-in-out' });
+  var sc = document.querySelector('.atmos-scene[data-for="cognitive"]');
+  if (sc) sc.animate([{ opacity: 0, transform: 'scale(1.12)' }, { opacity: 1, transform: 'scale(1)', offset: .45 }, { opacity: .35, transform: 'scale(1.05)', offset: .65 }, { opacity: 1, transform: 'scale(1)' }],
+    { duration: 1800, easing: 'ease-in-out', pseudoElement: '::before' });
+}
+function swayTick(now) {
+  var on = heroLayout === 'atmosphere' && document.documentElement.getAttribute('data-pillar') === 'physical' &&
+    !(reduceMotionQuery && reduceMotionQuery.matches);
+  swayAmp += ((on ? 1 : 0) - swayAmp) * 0.03;
+  var n = riveVm && riveVm.number('sway');
+  if (n) {
+    var t = (now - swayT0) / 1000;
+    n.value = swayAmp * (5.5 * Math.sin(t * 2 * Math.PI / 4.8) + 1.2 * Math.sin(t * 2 * Math.PI / 2.1 + 1));
+  }
+  // Physical also sends a ripple out each time the flower dips (rings keyed in the Rive float)
+  var br = riveVm && riveVm.number('bobRipples');
+  if (br) br.value = 0; // extra dip ripples retired: the water highlights carry Physical
+  // Cognitive: still water, so the reflection becomes a clearer mirror (0.2 is the usual strength)
+  var mirrorOn = heroLayout === 'atmosphere' && document.documentElement.getAttribute('data-pillar') === 'cognitive';
+  mirrorAmp += ((mirrorOn ? 1 : 0) - mirrorAmp) * 0.02;
+  var rf = riveVm && riveVm.number('reflection');
+  // v4 draws the reflection at full strength under its own water veil, so petals overlap like a real reflection
+  if (rf) rf.value = heroLayout === 'v4' ? 1 : 0.2 + 0.2 * mirrorAmp;
+  requestAnimationFrame(swayTick);
+}
+requestAnimationFrame(swayTick);
+
+function setHeroLayout(name) {
+  if (!LAYOUT_TILT.hasOwnProperty(name)) return;
+  heroLayout = name;
+  document.documentElement.setAttribute('data-layout', LAYOUT_BASE[name] || name);
+  document.documentElement.toggleAttribute('data-atmos', isAtmos(name));
+  document.documentElement.toggleAttribute('data-v4', name === 'v4');
+  
+  document.querySelectorAll('.layout-switch [role="tab"]').forEach(function(b) {
+    b.setAttribute('aria-selected', String(b.getAttribute('data-layout') === name));
+  });
+  riveTilt();
+  // Swap Rive files when the layout uses a different lotus build
+  if (riveLotus && riveFileKey !== rivKey()) {
+    try { riveLotus.cleanup(); } catch (e) {}
+    if (riveCanvas && riveCanvas.parentNode) riveCanvas.parentNode.removeChild(riveCanvas);
+    riveLotus = null; riveVm = null; riveCanvas = null; riveFirst = true;
+    if (riveLastState) mountRiveLotus(riveLastState);
+  }
+}
+document.addEventListener('DOMContentLoaded', function() {
+  document.querySelectorAll('.layout-switch [role="tab"]').forEach(function(b) {
+    b.addEventListener('click', function() { setHeroLayout(b.getAttribute('data-layout')); });
+  });
+  setHeroLayout(heroLayout);
+});
+
+function riveApply(stateName) {
+  if (!riveVm) return;
+  riveTilt();
+  var step = riveVm.number('step');
+  if (step) step.value = RIVE_STEP_BY_STATE[stateName] || 0;
+  var rm = riveVm.boolean('reduceMotion');
+  if (rm) rm.value = !!(reduceMotionQuery && reduceMotionQuery.matches);
+  if (!riveFirst) { var t = riveVm.trigger('open'); if (t) t.trigger(); }
+  riveFirst = false;
+}
+
+function riveBuffer() {
+  var bin = atob(window[riveFileKey]), out = new Uint8Array(bin.length);
+  for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out.buffer;
+}
+
+function mountRiveLotus(stateName) {
+  var slot = document.querySelector('#pillarContent .rive-slot');
+  riveLastState = stateName;
+  if (!slot || !window.rive) return;
+  var key = rivKey();
+  if (!window[key]) { loadRiv(key, function() { if (rivKey() === key) mountRiveLotus(riveLastState); }); return; }
+  if (!riveCanvas) {
+    riveCanvas = document.createElement('canvas');
+    riveCanvas.className = 'rive-lotus';
+    riveCanvas.setAttribute('aria-hidden', 'true');
+  }
+  slot.appendChild(riveCanvas);
+  if (!riveLotus) {
+    riveFileKey = key;
+    riveLotus = new rive.Rive({
+      buffer: riveBuffer(),
+      canvas: riveCanvas,
+      stateMachines: 'Lotus',
+      autoplay: true,
+      autoBind: true,
+      layout: new rive.Layout({ fit: rive.Fit.Contain, alignment: rive.Alignment.Center }),
+      onLoad: function() {
+        riveLotus.resizeDrawingSurfaceToCanvas();
+        riveVm = riveLotus.viewModelInstance;
+        riveApply(riveLotus._pendingState || stateName);
+      }
+    });
+    riveLotus._pendingState = stateName;
+  } else {
+    riveLotus._pendingState = stateName;
+    riveLotus.resizeDrawingSurfaceToCanvas();
+    riveApply(stateName);
+  }
+}
+
+/* Needs Care: gentle, optional next steps under the snapshot (v4). Proposed placeholder content. */
+var CARE_STEPS = {
+  emotional: { intro: 'Heavy stretches come and go for everyone. Here are a few small things that can help.',
+    reads: [['Making space for hard feelings', '4 min read'], ['Small ways to steady a rough day', '3 min read']],
+    check: ['Mood check-in', '5 quick questions to notice how you’ve been feeling'],
+    play: ['Still Water', 'A slow breathing game, about 2 minutes'] },
+  physical: { intro: 'Energy dips happen to everyone. Here are a few small things that can help.',
+    reads: [['When tiredness and mood feed each other', '4 min read'], ['Gentle movement for low-energy days', '3 min read']],
+    check: ['Energy check-in', '5 quick questions about sleep, movement and rest'],
+    play: ['Stretch Break', 'A guided 3-minute stretch you can do seated'] },
+  social: { intro: 'Feeling distant from people happens to everyone. Here are a few small things that can help.',
+    reads: [['Reconnecting when you’ve pulled away', '4 min read'], ['Low-pressure ways to reach out', '3 min read']],
+    check: ['Connection check-in', '5 quick questions about the people around you'],
+    play: ['Kind Words', 'A short word game for writing someone a note'] },
+  cognitive: { intro: 'Foggy stretches happen to everyone. Here are a few small things that can help.',
+    reads: [['Why everything feels heavier when your mind is tired', '4 min read'], ['Small ways to make room for focus', '3 min read']],
+    check: ['Focus check-in', '5 quick questions to notice how your thinking feels'],
+    play: ['Word Garden', 'A calm word puzzle, about 3 minutes'] },
+  environmental: { intro: 'Your surroundings shape more than you might expect. Here are a few small things that can help.',
+    reads: [['How your space affects your mood', '4 min read'], ['One small change at home', '3 min read']],
+    check: ['Space check-in', '5 quick questions about where you spend your days'],
+    play: ['Tidy Corner', 'A soothing sorting game, about 3 minutes'] },
+  spiritual: { intro: 'Feeling unanchored happens to everyone. Here are a few small things that can help.',
+    reads: [['Finding meaning in ordinary days', '4 min read'], ['A few minutes of quiet reflection', '3 min read']],
+    check: ['Values check-in', '5 quick questions about what matters to you'],
+    play: ['Gratitude Stones', 'A gentle reflection game, about 3 minutes'] }
+};
+var CARE_THERAPIST = 'Suzanna Arlo';
+var CARE_CHEV = '<svg class="care-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M1.06334 18.6155L10.3711 9.30775L1.06334 0L-0.000155449 1.0635L8.24409 9.30775L-0.000155449 17.552L1.06334 18.6155Z" transform="translate(6.9 2.7)"/></svg>';
+function careRow(icon, title, meta, tail) {
+  return '<button class="care-row" type="button"><span class="care-icon material-symbols-outlined" aria-hidden="true">' + icon + '</span>' +
+    '<span class="care-text"><span class="care-title">' + title + '</span><span class="care-meta">' + meta + '</span></span>' + (tail || CARE_CHEV) + '</button>';
+}
+function careStepsHtml(slug, pillarName) {
+  var c = CARE_STEPS[slug]; if (!c) return '';
+  return '<section class="care-steps" aria-labelledby="careTitle">' +
+    '<h2 class="section-title" id="careTitle"><span class="care-title-icon material-symbols-outlined" aria-hidden="true">footprint</span>Small steps you can take</h2>' +
+    '<p class="care-intro">' + c.intro + '</p>' +
+    '<div class="care-group"><h3>With your care team</h3><div class="care-list">' +
+      '<div class="care-row care-session"><span class="care-icon material-symbols-outlined" aria-hidden="true">event_note</span>' +
+        '<span class="care-text"><span class="care-title">Bring this to your next session</span><span class="care-meta">Share this insight with ' + CARE_THERAPIST + '</span></span>' +
+        '<button class="care-add" type="button" aria-pressed="false" onclick="toggleCareAdd(this)"><span class="material-symbols-outlined" aria-hidden="true">add</span><span class="care-add-label">Add</span></button></div>' +
+      careRow('forum', 'Talk it through with your AI coach', 'A private space to sort through your thoughts') +
+    '</div></div>' +
+    '<div class="care-group"><h3>On your own</h3><div class="care-list">' +
+      careRow('extension', c.play[0], c.play[1]) +
+      c.reads.map(function(r) { return careRow('menu_book', r[0], 'Article · ' + r[1]); }).join('') +
+      careRow('checklist', c.check[0], c.check[1]) +
+    '</div></div>' +
+  '</section>';
+}
+// Empty-state link: glide down to the "What is ... wellness?" explainer, clearing the sticky header
+function jumpToAbout(e) {
+  if (e) e.preventDefault();
+  var sb = document.getElementById('scrollBody'), t = document.querySelector('#pillarContent .about-content');
+  if (!sb || !t) return;
+  // Open the first explainer section so there's room for the heading to reach the top
+  var first = t.querySelector('.about-toggle');
+  if (first && first.getAttribute('aria-expanded') !== 'true') first.click();
+  var mh = document.getElementById('miniHeader'), off = (mh ? mh.getBoundingClientRect().height : 0) + 20;
+  function go() {
+    var top = sb.scrollTop + t.getBoundingClientRect().top - sb.getBoundingClientRect().top - off;
+    var short = top - (sb.scrollHeight - sb.clientHeight); // the page is too short for the heading to reach the top: add just enough room below
+    if (short > 0) t.style.paddingBottom = (parseFloat(t.style.paddingBottom) || 0) + short + 'px';
+    sb.scrollTo({ top: top, behavior: 'smooth' });
+  }
+  go(); setTimeout(go, 450); // start right away, then settle once the section has finished opening
+}
+// Mouse drag-to-scroll for the care card rows (touch keeps native swiping). Snap is paused mid-drag,
+// and a drag of more than a few pixels doesn't count as a click on the card underneath.
+(function() {
+  var drag = null;
+  document.addEventListener('pointerdown', function(e) {
+    if (e.pointerType !== 'mouse' || e.button !== 0) return;
+    var row = e.target.closest && e.target.closest('.care-list');
+    if (!row || e.target.closest('.care-add')) return;
+    drag = { row: row, x: e.clientX, left: row.scrollLeft, moved: false };
+  });
+  document.addEventListener('pointermove', function(e) {
+    if (!drag) return;
+    var dx = e.clientX - drag.x;
+    if (!drag.moved && Math.abs(dx) > 4) { drag.moved = true; drag.row.classList.add('is-dragging'); }
+    if (drag.moved) { drag.row.scrollLeft = drag.left - dx; e.preventDefault(); }
+  });
+  function end() {
+    if (!drag) return;
+    var d = drag; drag = null;
+    if (d.moved) {
+      d.row.classList.remove('is-dragging');
+      var stop = function(ev) { ev.stopPropagation(); ev.preventDefault(); };
+      document.addEventListener('click', stop, { capture: true, once: true });
+      setTimeout(function() { document.removeEventListener('click', stop, true); }, 0);
+    }
+  }
+  document.addEventListener('pointerup', end);
+  document.addEventListener('pointercancel', end);
+})();
+function toggleCareAdd(btn) {
+  var on = btn.getAttribute('aria-pressed') !== 'true';
+  btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  btn.querySelector('.material-symbols-outlined').textContent = on ? 'check' : 'add';
+  btn.querySelector('.care-add-label').textContent = on ? 'Added' : 'Add';
+}
+
 function renderContent() {
   var slug = selectedPillar;
   var pillar = PILLARS[slug];
@@ -859,7 +1978,11 @@ function renderContent() {
   var waterShadowStyle = ' style="opacity:' + waterShadowOpacity(lotusScale).toFixed(3) +
     (waterShadowOverride ? ';filter:blur(' + waterShadowOverride.blur + 'px)' : '') + '"';
   var rippleRingSvg = '<svg width="140" height="40" viewBox="0 0 140 40"><ellipse cx="70" cy="20" rx="68" ry="18"/></svg>';
-  var rippleHtml =
+  // Opened stages get a soft glow from the flower's centre and a few drifting specks of light (v4 only, via CSS)
+  var bloomHtml = (stateName === 'Thriving' || stateName === 'Flourishing') ?
+    '<div class="lotus-bloom" data-stage="' + stateName.toLowerCase() + '" aria-hidden="true"><i class="bloom-glow"></i>' +
+      [0, 1, 2, 3, 4, 5, 6].map(function(k) { return '<i class="firefly f' + k + '"></i>'; }).join('') + '</div>' : '';
+  var rippleHtml = (window.rive && window.LOTUS_RIV_B64) ? '<div class="ripple-wrap rive-slot">' + bloomHtml + '</div>' :
     '<div class="ripple-wrap">' +
       '<div class="ripple-pulse-wrap">' +
         '<div class="ripple-ring-slot">' + rippleRingSvg + '</div>' +
@@ -891,32 +2014,41 @@ function renderContent() {
 
   var snapshotHtml = hasData ?
     '<div class="snapshot-top">' +
-      '<div class="snapshot-header"><img src="figma-assets/detail-sparkle.svg" alt=""><span>Your ' + pillar.name.toLowerCase() + ' snapshot</span></div>' +
-      '<p class="snapshot-body">' + detail.snapshotBody + '</p>' +
+      '<div class="snapshot-header"><img src="figma-assets/detail-photo-prints.svg" alt=""><span>Your ' + pillar.name.toLowerCase() + ' snapshot</span></div>' +
+      '<p class="snapshot-body">' + smart(detail.snapshotBody) + '</p>' +
     '</div>' +
-    '<div>' +
-      '<div class="snapshot-chips-label">Snapshot drawn from</div>' +
-      '<div class="snapshot-chips" data-snapshot-chips="' + slug + '"></div>' +
-      '<div class="feel-right-row"><span>Does this feel right?</span>' +
-        '<div class="feel-right-icons">' +
-          '<button><img src="figma-assets/detail-thumb-up.svg" alt="thumbs up"></button>' +
-          '<button><img src="figma-assets/detail-thumb-down.svg" alt="thumbs down"></button>' +
-        '</div>' +
+    '<div class="feel-right-row"><span>Does this feel right?</span>' +
+      '<div class="feel-right-icons">' +
+        '<button><img src="figma-assets/detail-thumb-up.svg" alt="thumbs up"></button>' +
+        '<button><img src="figma-assets/detail-thumb-down.svg" alt="thumbs down"></button>' +
       '</div>' +
     '</div>'
     :
-    '<div class="snapshot-header"><img src="figma-assets/detail-sparkle.svg" alt=""><span>Your ' + pillar.name.toLowerCase() + ' snapshot</span></div>' +
-    '<div class="snapshot-taking-shape">' +
-      '<h3>Taking shape</h3>' +
-      '<p>This becomes the most personal part of the page: our insights of your patterns, in your own words, and what they suggest about where you are.</p>' +
+    '<div class="snapshot-top">' +
+      '<div class="snapshot-header"><img src="figma-assets/detail-photo-prints.svg" alt=""><span>Your ' + pillar.name.toLowerCase() + ' snapshot</span></div>' +
+      '<div class="snapshot-taking-shape">' +
+        '<h3>Taking shape</h3>' +
+        '<p>This becomes the most personal part of the page: our insights of your patterns, in your own words, and what they suggest about where you are.</p>' +
+      '</div>' +
     '</div>' +
-    '<div><div class="snapshot-chips-label">Snapshot drawn from</div><div class="snapshot-chips" data-snapshot-chips="' + slug + '"></div></div>' +
     '<div class="next-steps">' +
       '<h4>Curious where you land?</h4>' +
-      '<p>If you want to explore this pillar, these self-care tools are a good place to start.</p>' +
-      '<button class="next-step"><span class="material-symbols-outlined">book_5</span><span>' + (detail.nextJournal || 'Add a journal entry') + '</span><span class="material-symbols-outlined go">arrow_forward</span></button>' +
-      '<button class="next-step"><span class="material-symbols-outlined">heart_smile</span><span>Log how you\'re feeling today</span><span class="material-symbols-outlined go">arrow_forward</span></button>' +
+      '<p>Try one of these to start seeing insights for this pillar.</p>' +
+      '<button class="next-step"><span class="material-symbols-outlined">assignment</span><span>Take a short check-in to see where you’re starting</span><span class="material-symbols-outlined go">arrow_forward</span><svg class="ladder-arrow-ios go-ios" viewBox="0 0 24 24" aria-hidden="true"><path d="M1.06334 18.6155L10.3711 9.30775L1.06334 0L-0.000155449 1.0635L8.24409 9.30775L-0.000155449 17.552L1.06334 18.6155Z" transform="translate(6.9 2.7)"/></svg></button>' +
+      '<button class="next-step"><span class="material-symbols-outlined">book_5</span><span>' + (detail.nextJournal || 'Add a journal entry') + '</span><span class="material-symbols-outlined go">arrow_forward</span><svg class="ladder-arrow-ios go-ios" viewBox="0 0 24 24" aria-hidden="true"><path d="M1.06334 18.6155L10.3711 9.30775L1.06334 0L-0.000155449 1.0635L8.24409 9.30775L-0.000155449 17.552L1.06334 18.6155Z" transform="translate(6.9 2.7)"/></svg></button>' +
+      '<button class="next-step"><span class="material-symbols-outlined">heart_smile</span><span>Log how you’re feeling today</span><span class="material-symbols-outlined go">arrow_forward</span><svg class="ladder-arrow-ios go-ios" viewBox="0 0 24 24" aria-hidden="true"><path d="M1.06334 18.6155L10.3711 9.30775L1.06334 0L-0.000155449 1.0635L8.24409 9.30775L-0.000155449 17.552L1.06334 18.6155Z" transform="translate(6.9 2.7)"/></svg></button>' +
     '</div>';
+
+  var previous = hasData && PILLAR_PREVIOUS[slug];
+  var metaHtml = hasData ?
+    '<div class="state-meta"><span class="meta-default">Updated ' + PILLAR_UPDATED_ON + (previous ? ' • Previously “' + previous + '”' : '') + '</span>' +
+    // Layered layout (972:5962) words it as one short line, no year
+    '<span class="meta-layered">Updated ' + PILLAR_UPDATED_ON.replace(/\s\d{4}$/, '') + (previous ? ' from ' + previous : '') + '</span></div>' : '';
+
+  var sourceChips = pillar.sources.map(function(key) {
+    var chip = SOURCE_CHIPS[key];
+    return '<button class="source-chip"><img src="figma-assets/chip-icon-' + key + '.svg" alt=""><span>' + chip.label + '</span>' + PLUS_SVG + '</button>';
+  }).join('');
 
   var html =
     '<div class="pillar-enter">' +
@@ -924,30 +2056,31 @@ function renderContent() {
     '<div class="leaf-header-row">' + rippleHtml + '</div>' +
 
     '<div class="state-block">' +
-      '<div class="state-inner">' +
-        '<div class="state-heading">' +
-          '<h1>' + (pillar.state || 'Still Building...') + '</h1>' +
-          // Only shown once a pillar has data — nothing has been
-          // "updated" on a pillar that's still building.
-          (hasData ? '<div class="state-updated">Updated ' + PILLAR_UPDATED_ON + '</div>' : '') +
-        '</div>' +
-        '<div class="domain-scale-large" data-pillar-scale="' + slug + '" data-scale-type="large">' +
-          '<div class="track-wrap"><div class="track-base"></div><div class="track-fill"></div>' +
-            '<div class="dots"><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div></div>' +
-          '</div>' +
-          '<div class="labels"><span>Needs Care</span><span>Emerging</span><span>Growing</span><span>Thriving</span><span>Flourishing</span></div>' +
-        '</div>' +
+      '<div class="state-heading rise" style="--d:180ms">' +
+        // Space for the "New insights" badge is kept on every pillar so the title never moves
+        '<div class="insight-badge' + (hasData && freshInsight === slug ? '' : ' is-empty') + '"' + (hasData && freshInsight === slug ? '' : ' aria-hidden="true"') + '><span class="insight-dot" aria-hidden="true"></span><span>New insights</span></div>' +
+        '<h1 class="state-title">' + (pillar.state || 'Still Building…') + '</h1>' +
+        // Only shown once a pillar has data — nothing has been
+        // "updated" on a pillar that's still building.
+        metaHtml +
       '</div>' +
-      '<p class="state-quote">' + detail.stateQuote + '</p>' +
+      '<p class="state-quote rise" style="--d:260ms">' +
+        (stateName === 'Still Building'
+          // Empty state: the intro runs straight into the link as one sentence
+          ? smart(detail.stateQuote.replace(/:\s*$/, '.')) + ' <a class="about-jump" href="#aboutTitle" onclick="jumpToAbout(event)">Learn about ' + pillar.name.toLowerCase() + ' wellness</a>'
+          : smart(detail.stateQuote)) + '</p>' +
+      '<button class="ladder-btn rise" data-pillar="' + slug + '" style="--d:340ms" aria-label="View ' + pillar.name + ' ladder" aria-haspopup="dialog" onclick="openLadderSheet()">' +
+        '<span class="ladder-label">View Pillar Ladder</span><span class="ladder-label-v4">Explore all stages</span>' +
+        '<span class="ladder-end"><span class="ladder-steps" aria-hidden="true">' +
+          LADDER_STATES.map(function(st) {
+            return '<span class="ladder-step' + (st === stateName ? ' current' : '') + '" data-step="' + st.replace(/ /g, '-').toLowerCase() + '"><img src="' + LOTUS_BY_STATE[st] + '" alt=""></span>';
+          }).join('') +
+        '</span><span class="material-symbols-outlined">arrow_forward_ios</span>' +
+        '<svg class="ladder-arrow-ios" viewBox="0 0 24 24" aria-hidden="true"><path d="M1.06334 18.6155L10.3711 9.30775L1.06334 0L-0.000155449 1.0635L8.24409 9.30775L-0.000155449 17.552L1.06334 18.6155Z" transform="translate(6.9 2.7)"/></svg></span>' +
+      '</button>' +
     '</div>' +
 
-    '<div class="scale-link-row">' +
-      '<div class="scale-link" onclick="window.location.href=\'pillar-scale-' + slug + '.html?from=tabs\'">' +
-        '<span>' + pillar.name + ' scale breakdown</span><span class="material-symbols-outlined">arrow_forward</span>' +
-      '</div>' +
-    '</div>' +
-
-    '<div class="main-content">' +
+    '<div class="main-content rise" style="--d:440ms">' +
       '<div class="snapshot-card">' + snapshotHtml +
         '<div class="snapshot-divider"></div>' +
         '<div class="snapshot-disclaimer"><img src="figma-assets/detail-shield-check.svg" alt="">' +
@@ -955,57 +2088,264 @@ function renderContent() {
         '</div>' +
       '</div>' +
 
+      (stateName === 'Needs Care' ? careStepsHtml(selectedPillar, pillar.name) : '') +
+
+      '<div class="source-section' + (stateName === 'Still Building' ? ' is-empty' : '') + '">' +
+        '<h2 class="section-title">What this pillar is drawn from</h2>' +
+        '<div class="source-chips">' + sourceChips + '</div>' +
+      '</div>' +
+
       '<div class="about-content">' +
-        '<h2 class="about-title">What is ' + pillar.name + ' Wellness</h2>' +
-        '<div class="about-block"><h3>What it reflects</h3><p>' + detail.about.reflects + '</p></div>' +
-        '<div class="about-block"><h3>What you might notice</h3><p>' + detail.about.notice + '</p></div>' +
-        '<div class="about-block"><h3>How it connects to your mental health</h3><p>' + detail.about.connects + '</p></div>' +
-        '<div class="about-block shapes-block"><h3>What shapes this pillar</h3>' +
-          '<div class="shapes-intro"><p>' + detail.about.shapesIntro + '</p><p>A few things that people might say:</p></div>' +
-          '<div class="shapes-quotes">' + detail.about.quotes.map(function(q) { return '<p>' + q + '</p>'; }).join('') + '</div>' +
+        '<h2 class="section-title about-title" id="aboutTitle">What is ' + pillar.name.toLowerCase() + ' wellness?</h2>' +
+        '<div class="about-list">' +
+          aboutItem('reflects', 'What it reflects', paras(detail.about.reflects)) +
+          aboutItem('notice', 'What you might notice', paras(detail.about.notice)) +
+          aboutItem('connects', 'How it connects to your mental health', paras(detail.about.connects)) +
+          aboutItem('shapes', 'What shapes this pillar',
+            paras(detail.about.shapesIntro) +
+            '<p>Things people often find themselves saying about this part of their life:</p>' +
+            '<div class="shapes-quotes">' + detail.about.quotes.map(function(q) { return '<p>“' + smart(q) + '”</p>'; }).join('') + '</div>',
+            'shapes-block') +
         '</div>' +
+      '</div>' +
       '</div>' +
     '</div>' +
     '</div>';
 
   var mount = document.getElementById('pillarContent');
   mount.innerHTML = html;
+  mountRiveLotus(stateName);
 
   applyPillarIcons();
-  applyPillarScales();
-  applySnapshotChips();
 
-  // Shared scale logic (pillar-data.js) fills to the last dot's own
-  // center (90%), matching the other pillar-detail pages — left as-is
-  // there. Here, at the final state, push the fill to 100% so the bar
-  // reads as "nothing more beyond this" instead of stopping short.
-  if (pillar.state === 'Flourishing') {
-    var fill = document.querySelector('.domain-scale-large .track-fill');
-    if (fill) fill.style.width = '100%';
+  mount.querySelectorAll('.about-toggle').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+      var open = btn.closest('.about-item').classList.toggle('open');
+      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+  });
+}
+
+// One collapsible section of "What is … wellness?", closed by default
+function aboutItem(key, title, body, extraClass) {
+  var id = 'about-' + key;
+  return '<section class="about-item">' +
+    '<h3 class="about-item-head"><button class="about-toggle" type="button" aria-expanded="false" aria-controls="' + id + '">' +
+      '<span>' + title + '</span><span class="material-symbols-outlined" aria-hidden="true">expand_more</span>' +
+      '<svg class="about-chev-ios" viewBox="0 0 24 24" aria-hidden="true"><path transform="rotate(-90 12 12)" d="M16 21.3077L6.69225 12L16 2.69225L17.0635 3.75575L8.81925 12L17.0635 20.2443L16 21.3077Z"/></svg></button></h3>' +
+    '<div class="about-item-body" id="' + id + '"><div class="about-item-inner"><div class="about-block' + (extraClass ? ' ' + extraClass : '') + '">' + body + '</div></div></div>' +
+  '</section>';
+}
+
+/* Switching pillars: the lotuses ride a 3D carousel. The track is a flat
+   oval seen from slightly above, so as a lotus turns away from the front it
+   slides sideways, drifts up the screen, shrinks with distance and fades,
+   while always facing the viewer. The current lotus turns off one side,
+   the next one turns in from the back of the other side (its Rive "open"
+   animation plays as it arrives), and the content below rises in behind
+   it. dir is 1 for next, -1 for previous. */
+/* A wide, flat oval: about 490px across on screen each way from the front, so only its front middle is in view */
+var CAROUSEL = { rx: 330, lift: 40, depth: 0.8, outDeg: 48, inDeg: 40, steps: 16 };
+var pillarSwitching = false;
+/* Keyframes along the oval from one angle to another (0 = front centre).
+   Units are the canvas's own pixels, before the lotus wrap's 1.49x scale. */
+function carouselFrames(fromDeg, toDeg) {
+  var frames = [];
+  for (var i = 0; i <= CAROUSEL.steps; i++) {
+    var deg = fromDeg + (toDeg - fromDeg) * i / CAROUSEL.steps, t = deg * Math.PI / 180;
+    var back = 1 - Math.cos(t);                       // 0 at the front, 1 at the sides, 2 behind
+    var x = CAROUSEL.rx * Math.sin(t), y = -CAROUSEL.lift * back;
+    var sc = 1 / (1 + CAROUSEL.depth * back);
+    var op = 1;                                       // it leaves and enters past the screen edge
+    frames.push({ transform: 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px) scale(' + sc.toFixed(3) + ')', opacity: op });
   }
+  return frames;
+}
+// Atmosphere, Social: the distant lotuses ride along with the main one, travelling less so they read as further back
+function socialScene(slug) {
+  return heroLayout === 'atmosphere' && slug === 'social' ? document.querySelector('.atmos-scene[data-for="social"]') : null;
+}
+function sceneFrames(fromDeg, toDeg) {
+  return carouselFrames(fromDeg, toDeg).map(function(f) {
+    var m = /translate\(([-\d.]+)px,([-\d.]+)px\) scale\(([\d.]+)\)/.exec(f.transform);
+    return { transform: 'translate(' + (m[1] * 0.6).toFixed(1) + 'px,' + (m[2] * 0.4).toFixed(1) + 'px) scale(' + (1 - (1 - m[3]) * 0.5).toFixed(3) + ')' };
+  });
+}
+function selectPillar(slug, dir) {
+  if (slug === selectedPillar || pillarSwitching) return;
+  dir = dir || 1;
+  pillarSwitching = true;
+  // The setting crossfades while the lotus travels
+  document.documentElement.setAttribute('data-pillar', slug);
+  var reduce = !!(reduceMotionQuery && reduceMotionQuery.matches);
+  var mount = document.getElementById('pillarContent');
+  var title = document.querySelector('.pillar-title');
+  var canvas = riveCanvas;
+  var outs = [];
+  if (title.animate) {
+    // The title leaves and arrives on the same timing as the lotus carousel
+    outs.push(title.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateX(' + (-10 * dir) + 'px)' }],
+      { duration: reduce ? 120 : 420, easing: 'cubic-bezier(.45,0,.8,.6)', fill: 'forwards' }));
+    mount.querySelectorAll('.state-block, .main-content').forEach(function(el) {
+      outs.push(el.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(8px)' }],
+        { duration: reduce ? 120 : 240, easing: 'ease-in', fill: 'forwards' }));
+    });
+    var leaving = !reduce && socialScene(selectedPillar);
+    if (leaving) leaving.animate(sceneFrames(0, -CAROUSEL.outDeg * dir), { duration: 420, easing: 'cubic-bezier(.45,0,.8,.6)', fill: 'forwards' });
+    if (canvas) outs.push(canvas.animate(reduce ?
+      [{ opacity: 1 }, { opacity: 0 }] :
+      carouselFrames(0, -CAROUSEL.outDeg * dir),
+      { duration: reduce ? 150 : 420, easing: 'cubic-bezier(.45,0,.8,.6)', fill: 'forwards' }));
+    // v4 bloom: the glow and fireflies ride out with the lotus and fade on the way; the next page brings its own
+    var bloom = mount.querySelector('.lotus-bloom');
+    if (bloom) outs.push(bloom.animate(reduce ?
+      [{ opacity: 1 }, { opacity: 0 }] :
+      carouselFrames(0, -CAROUSEL.outDeg * dir).map(function(f, i, all) {
+        return { transform: f.transform, opacity: Math.max(0, 1 - i / (all.length * 0.55)) };
+      }),
+      { duration: reduce ? 150 : 420, easing: 'cubic-bezier(.45,0,.8,.6)', fill: 'forwards' }));
+  }
+  Promise.all(outs.map(function(a) { return a.finished; })).then(function() {
+    selectedPillar = slug;
+    // Opening a pillar is what clears its "new insight" dot; the badge shows while it's open.
+    freshInsight = newInsightPillars[slug] ? slug : null;
+    delete newInsightPillars[slug];
+    document.getElementById('scrollBody').scrollTop = 0;
+    // Back to an unrotated canvas before Rive measures it in the new slot
+    outs.forEach(function(a) { a.cancel(); });
+    if (canvas) canvas.style.opacity = '0';
+    renderTabs();
+    renderContent();
+    if (!title.animate) { pillarSwitching = false; return; }
+    title.animate([{ opacity: 0, transform: 'translateX(' + (10 * dir) + 'px)' }, { opacity: 1, transform: 'none' }],
+      { duration: reduce ? 200 : 1000, easing: 'cubic-bezier(.2,.6,.3,1)' });
+    if (heroLayout === 'atmosphere' && slug === 'cognitive') focusPull();
+    var arriving = !reduce && socialScene(slug);
+    if (arriving) arriving.getAnimations().forEach(function(a) { a.cancel(); });
+    if (arriving) arriving.animate(sceneFrames(CAROUSEL.inDeg * dir, 0), { duration: 1000, easing: 'cubic-bezier(.2,.6,.3,1)' });
+    if (canvas) {
+      canvas.style.opacity = '';
+      canvas.animate(reduce ?
+        [{ opacity: 0 }, { opacity: 1 }] :
+        carouselFrames(CAROUSEL.inDeg * dir, 0),
+        { duration: reduce ? 200 : 1000, easing: reduce ? 'ease-out' : 'cubic-bezier(.2,.6,.3,1)' });
+    }
+    setTimeout(function() { pillarSwitching = false; }, reduce ? 200 : 500);
+  });
 }
 
-function selectPillar(slug) {
-  if (slug === selectedPillar) return;
-  selectedPillar = slug;
-  // Opening a pillar is what clears its "new insight" dot.
-  delete newInsightPillars[slug];
-  document.getElementById('scrollBody').scrollTop = 0;
-  renderTabs();
-  renderContent();
+/* ── Ladder sheet ──
+   Opens over the pillar page with the client's current step expanded and
+   scrolled into view. Closes on the close button, a tap on the scrim,
+   Escape, or dragging the top of the sheet down. */
+var ladderPhone = document.querySelector('.phone');
+var ladderSheet = document.getElementById('ladderSheet');
+var ladderScrim = document.getElementById('ladderScrim');
+var ladderScroll = document.getElementById('ladderScroll');
+var ladderReturnFocus = null;
+
+function openLadderSheet() {
+  var pillar = PILLARS[selectedPillar];
+  document.getElementById('ladderPillar').innerHTML =
+    (heroLayout === 'v4' ? '' : '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="' + LADDER_ICON_PATHS[selectedPillar] + '"/></svg>') + '<span>' + pillar.name + ' Wellness</span>';
+  document.getElementById('ladderTitle').textContent = heroLayout === 'v4' ? 'Stages' : 'Ladder breakdown';
+  renderLadderSteps(document.getElementById('ladderList'), LADDER_COPY[selectedPillar], pillar.state);
+  ladderScroll.scrollTop = 0;
+  ladderReturnFocus = document.activeElement;
+  ladderSheet.setAttribute('aria-hidden', 'false');
+  document.getElementById('scrollBody').inert = true;
+  ladderPhone.classList.add('sheet-open');
+  document.getElementById('ladderClose').focus({ preventScroll: true });
+  // Once it has risen, bring the open step fully into view if it sits low
+  setTimeout(function() {
+    var cur = ladderSheet.querySelector('.lad-step.current');
+    if (!cur) return;
+    var top = cur.offsetTop - 24, bottom = cur.offsetTop + cur.offsetHeight;
+    if (bottom > ladderScroll.scrollTop + ladderScroll.clientHeight) {
+      ladderScroll.scrollTo({ top: Math.min(top, bottom - ladderScroll.clientHeight), behavior: 'smooth' });
+    }
+  }, 520);
 }
+
+function closeLadderSheet() {
+  if (!ladderPhone.classList.contains('sheet-open')) return;
+  ladderPhone.classList.remove('sheet-open');
+  ladderSheet.style.transform = '';
+  ladderScrim.style.opacity = '';
+  ladderSheet.setAttribute('aria-hidden', 'true');
+  document.getElementById('scrollBody').inert = false;
+  if (ladderReturnFocus && ladderReturnFocus.focus) ladderReturnFocus.focus({ preventScroll: true });
+}
+
+document.getElementById('ladderClose').addEventListener('click', closeLadderSheet);
+ladderScrim.addEventListener('click', closeLadderSheet);
+document.addEventListener('keydown', function(e) { if (e.key === 'Escape') closeLadderSheet(); });
+
+// Drag the grabber or the sheet's title down to dismiss
+(function() {
+  var startY = 0, lastY = 0, lastT = 0, v = 0, dy = 0, active = false;
+  function down(e) {
+    if (!ladderPhone.classList.contains('sheet-open') || ladderScroll.scrollTop > 0) return;
+    active = true; startY = lastY = e.clientY; lastT = e.timeStamp; v = 0; dy = 0;
+    ladderSheet.classList.add('dragging');
+    e.currentTarget.setPointerCapture(e.pointerId);
+  }
+  function move(e) {
+    if (!active) return;
+    dy = Math.max(0, e.clientY - startY);
+    var dt = e.timeStamp - lastT;
+    if (dt > 0) v = (e.clientY - lastY) / dt;
+    lastY = e.clientY; lastT = e.timeStamp;
+    ladderSheet.style.transform = 'translateY(' + dy + 'px)';
+    ladderScrim.style.opacity = String(Math.max(0, 1 - dy / ladderSheet.offsetHeight));
+  }
+  function up() {
+    if (!active) return;
+    active = false;
+    ladderSheet.classList.remove('dragging');
+    if (dy > 120 || v > 0.6) closeLadderSheet();
+    else { ladderSheet.style.transform = ''; ladderScrim.style.opacity = ''; }
+  }
+  ['ladderGrab', 'ladderHead'].forEach(function(id) {
+    var el = document.getElementById(id);
+    el.addEventListener('pointerdown', down);
+    el.addEventListener('pointermove', move);
+    el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', up);
+  });
+})();
 
 /* ── Backdrop parallax: the dark hero gradient trails scroll at a
    fraction of the content's speed, so it reads as sitting further back
    than the lotus/content scrolling in front of it. ── */
 var heroBackdrop = document.getElementById('heroBackdrop');
+var atmosLayer = document.getElementById('atmosLayer');
 var appHeader = document.querySelector('.app-header');
-var tabsRow = document.querySelector('.pillar-tabs-row');
-var PARALLAX_FACTOR = 0.4;
+// Drifts up a little slower than the content and dissolves over the first
+// BACKDROP_FADE px, so the atmosphere clears instead of lingering behind the page.
+var PARALLAX_FACTOR = 0.7;
+var BACKDROP_FADE = 320;
 var lastScrollTop = 0;
+var miniHeader = document.getElementById('miniHeader');
+var miniOn = false;
 document.getElementById('scrollBody').addEventListener('scroll', function(e) {
   var scrollTop = e.target.scrollTop;
+  var t = Math.min(1, Math.max(0, scrollTop / BACKDROP_FADE));
   heroBackdrop.style.transform = 'translateY(' + (-scrollTop * PARALLAX_FACTOR) + 'px)';
+  heroBackdrop.style.opacity = (1 - t * t * (3 - 2 * t)).toFixed(3);
+  atmosLayer.style.transform = heroBackdrop.style.transform;
+  atmosLayer.style.opacity = heroBackdrop.style.opacity;
+  // The compact header takes over once the big title has slid up under the status bar
+  var tr = document.querySelector('.title-row').getBoundingClientRect();
+  var top = e.target.getBoundingClientRect().top;
+  var mini = tr.bottom - top < 44 + 26;
+  if (mini !== miniOn) {
+    miniOn = mini;
+    miniHeader.classList.toggle('show', mini);
+    miniHeader.setAttribute('aria-hidden', mini ? 'false' : 'true');
+    miniHeader.inert = !mini;
+    document.querySelector('.phone').classList.toggle('mini-on', mini);
+  }
 
   // React to ANY directional delta, not just ones past a threshold — a
   // noise floor combined with updating lastScrollTop every event means
@@ -1023,33 +2363,16 @@ document.getElementById('scrollBody').addEventListener('scroll', function(e) {
   lastScrollTop = scrollTop;
 }, { passive: true });
 
-/* ── Dock trigger: tied to the tabs row's REAL sticky point via
-   IntersectionObserver on a sentinel placed just above it, instead of a
-   guessed scroll-distance threshold. A fixed pixel threshold has no
-   relationship to where the row actually reaches the top of the
-   viewport — that depends on the title's height above it — so it could
-   fire before the row was actually pinned, leaving a visible gap
-   between the two states. This is deliberately separate from the
-   button's visibility above: docking follows scroll position (stays
-   docked regardless of direction), the button follows scroll direction
-   (can reappear mid-page without undocking the tabs). */
-var stuckObserver = new IntersectionObserver(function(entries) {
-  tabsRow.classList.toggle('stuck', !entries[0].isIntersecting);
-  // rootMargin shrinks the observed viewport by the status bar's 44px
-  // height, so "intersecting" turns false exactly when the title
-  // scrolls behind that opaque overlay — where it actually disappears
-  // from view — rather than when it crosses the true (but visually
-  // covered) top edge of the scroll container.
-}, { root: document.getElementById('scrollBody'), threshold: 0, rootMargin: '-44px 0px 0px 0px' });
-stuckObserver.observe(document.getElementById('tabsStickSentinel'));
+
 
 delete newInsightPillars[selectedPillar];
+document.documentElement.setAttribute('data-pillar', selectedPillar);
 renderTabs();
 renderContent();
 </script>
 <script>
 /* Scroll-linked header fade: 0 until the tabs reach their docking point, then 0 to 1 over the next 32px of scroll */
-(function(){function init(){var sc=document.querySelector('.scroll-body'),row=document.querySelector('.pillar-tabs-row'),ph=document.querySelector('.phone');if(!sc||!row||!ph)return;var T=null;
+(function(){function init(){var sc=document.querySelector('.scroll-body'),row=document.querySelector('.pillar-stepper'),ph=document.querySelector('.phone');if(!sc||!row||!ph)return;var T=null;
 function calc(){if(!row.classList.contains('stuck'))T=row.getBoundingClientRect().top-sc.getBoundingClientRect().top+sc.scrollTop-44;}
 function upd(){if(T===null)calc();var k=Math.max(0,Math.min(1,(sc.scrollTop-T)/32));ph.style.setProperty('--hdr',k.toFixed(3));}
 calc();upd();sc.addEventListener('scroll',upd,{passive:true});addEventListener('resize',function(){T=null;upd();});}

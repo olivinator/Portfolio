@@ -1,0 +1,14 @@
+/* Ladder breakdown, from Figma node 945:5042 (2026-12-15). Loaded by every
+   pillar-scale-*.html page; ladder-v2.js rebuilds each page's timeline into
+   this accordion. */
+.phone{background:#f6f3ee}
+.back-btn svg{width:24px;height:24px;fill:none;stroke:#004455;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+.title-block{padding:24px 24px 0}
+.title-row{gap:3px}
+.title-row .lad-icon{width:20px;height:20px;margin-left:-3px;fill:#004455;flex-shrink:0}
+.title-row span{font-size:16px;line-height:20px;color:#004455}
+.page-title{margin-top:10px}
+.page-title h1{font-size:40px;line-height:44px;letter-spacing:-.01em}
+
+.timeline{padding:32px 24px 60px 32px}

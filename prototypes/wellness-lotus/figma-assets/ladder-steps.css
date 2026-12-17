@@ -1,0 +1,36 @@
+/* Ladder accordion rows (Figma node 945:5042). Shared by the pillar-scale
+   pages and the ladder sheet in lotus.html; ladder-v2.js builds the markup. */
+.lad-step{display:grid;grid-template-columns:16px 1fr;column-gap:32px;min-height:80px}
+.lad-rail{display:flex;flex-direction:column;align-items:center}
+.lad-rail .seg-top{width:1px;height:4px;background:#1b8297;flex-shrink:0}
+.lad-rail .seg{width:1px;flex:1;background:#1b8297}
+.lad-step:first-child .seg-top{visibility:hidden}
+.lad-step:last-child .seg{visibility:hidden}
+.lad-circle{position:relative;width:48px;height:48px;margin:0 -16px;flex-shrink:0;border-radius:50%;background:#e4e2df;border:1.2px solid #1b8297;display:flex;align-items:center;justify-content:center}
+/* The lotus images carry empty space around the flower, so they run larger than the circle's 36px art box */
+.lad-circle .lad-clip{width:100%;height:100%;border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.lad-circle img{width:44px;height:44px;object-fit:contain;flex-shrink:0}
+.lad-circle img.small{width:30px;height:30px}
+/* The Emerging bud sits small in a lot of empty space in its image */
+.lad-circle img.bud{width:80px;height:80px}
+.lad-step:not(:last-child) .lad-circle::after{content:"";position:absolute;left:50%;bottom:-2.5px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:#1b8297}
+
+.lad-main{padding:10px 0 34px;min-width:0}
+.lad-step:last-child .lad-main{padding-bottom:60px}
+.lad-head{display:flex;align-items:center;justify-content:space-between;width:100%;height:36px;padding:0;border:0;background:none;cursor:pointer;text-align:left;font:inherit;-webkit-tap-highlight-color:transparent}
+.lad-head:focus-visible{outline:2px solid #004455;outline-offset:4px;border-radius:6px}
+.lad-name{font-family:'Lora',serif;font-weight:400;font-size:28px;line-height:36px;color:#004455}
+.lad-chev{width:20px;height:20px;flex-shrink:0;fill:none;stroke:#004455;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;transition:transform .4s cubic-bezier(.22,1,.36,1)}
+.lad-step.open .lad-chev{transform:rotate(180deg)}
+.lad-chev-v4{display:none}
+
+.lad-body{display:grid;grid-template-rows:0fr;transition:grid-template-rows .45s cubic-bezier(.22,1,.36,1)}
+.lad-step.open .lad-body{grid-template-rows:1fr}
+.lad-inner{overflow:hidden;min-height:0}
+.lad-copy{padding-top:24px;display:flex;flex-direction:column;gap:24px;opacity:0;transform:translateY(-4px);transition:opacity .3s ease,transform .45s cubic-bezier(.22,1,.36,1)}
+.lad-step.open .lad-copy{opacity:1;transform:none;transition-delay:.08s}
+.lad-group{display:flex;flex-direction:column;gap:8px}
+.lad-group h3{font-size:17px;line-height:24px;font-weight:500;color:#1f2a2d}
+.lad-group p{font-size:16px;line-height:26px;color:#2c2b2a;text-wrap:pretty}
+@media (prefers-reduced-motion:reduce){.lad-body,.lad-copy,.lad-chev{transition:none}}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
