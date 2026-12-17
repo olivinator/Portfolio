@@ -4449,6 +4449,15 @@ html body .cs2 #main .wp-proto .wp-link{display:inline-block!important;padding:4
 
 /* "?" / "i" badges: inline-block + overflow:hidden so vertical-align counts from the bottom edge like the arrow badges, not from the glyph baseline (user 2026-12-17) */
 html body .cs2 #main .wp-rv-why .wp-rv-q::before{display:inline-block!important;overflow:hidden;line-height:20px;text-align:center}
+
+/* Her request 2026-12-17: the header's "interactive prototype" hint (animated tapping hand) under the design-section device too */
+html body .cs2 #main .wp-proto-dev{display:flex;flex-direction:column;align-items:center;min-width:0}
+html body .cs2 #main .wp-proto-cap{display:flex;align-items:center;justify-content:center;gap:8px;margin:28px 0 0;font:500 13px/1.4 "Avenir Next",Avenir,"Helvetica Neue",sans-serif;letter-spacing:.01em;color:rgb(13 12 14 / .6);white-space:nowrap}
+html body .cs2 #main .wp-proto-cap .wp-tap{position:relative;display:inline-flex;flex:none;width:22px;height:22px;align-items:center;justify-content:center;color:#C9472A}
+html body .cs2 #main .wp-proto-cap .wp-tap svg{display:block;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;position:relative;z-index:1;transform-origin:45% 30%;animation:wpTapHand 2.4s ease-in-out infinite}
+html body .cs2 #main .wp-proto-cap .wp-tap::before{content:"";position:absolute;left:5px;top:1px;width:10px;height:10px;border-radius:50%;background:rgb(201 71 42 / .35);opacity:0;animation:wpTapRing 2.4s ease-out infinite}
+@media (max-width:767px){html body .cs2 #main .wp-proto-cap{white-space:normal;text-align:center}}
+@media (prefers-reduced-motion:reduce){html body .cs2 #main .wp-proto-cap .wp-tap svg,html body .cs2 #main .wp-proto-cap .wp-tap::before{animation:none!important}}
 </style>
 <script src="js/analytics.js?v=20261029b" defer></script>
 </head>
@@ -4654,7 +4663,10 @@ html body .cs2 #main .wp-rv-why .wp-rv-q::before{display:inline-block!important;
     </div>
     <a class="wp-link" href="prototypes/wellness-lotus/view.html" target="_blank" rel="noopener">Open prototype <svg class="wp-ar-i" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h12M9.5 3.5 14 8l-4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
   </div>
-  <div class="wp-proto-phone"><div class="wp-proto-screen"><iframe src="prototypes/wellness-lotus/lotus.html?pillar=emotional" title="The Wellness Picture prototype" loading="lazy"></iframe></div></div>
+  <div class="wp-proto-dev">
+    <div class="wp-proto-phone"><div class="wp-proto-screen"><iframe src="prototypes/wellness-lotus/lotus.html?pillar=emotional" title="The Wellness Picture prototype" loading="lazy"></iframe></div></div>
+    <p class="wp-proto-cap"><span class="wp-tap" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 11V5.5a1.5 1.5 0 0 1 3 0V10m0-1.5a1.5 1.5 0 0 1 3 0V11m0-1a1.5 1.5 0 0 1 3 0v4.5A5.5 5.5 0 0 1 12.5 20h-1A5.5 5.5 0 0 1 7 17.5L5 14a1.5 1.5 0 0 1 2.4-1.8L9 14"/></svg></span>Interactive prototype. Built in Claude&nbsp;Code.</p>
+  </div>
 </div>
 
 <!-- HIDDEN for now (user request 2026-12-12): the deck version of Explorations; remove the hidden wrapper to restore -->
