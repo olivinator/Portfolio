@@ -205,6 +205,13 @@
 (function(){if(window.self!==window.top)return;function fit(){var ph=document.querySelector('.phone');if(!ph)return;var k=Math.min(1,(document.documentElement.clientWidth-32)/393);ph.style.zoom=k<1?k:'';}
 document.addEventListener('DOMContentLoaded',fit);addEventListener('resize',fit);})();
 </script>
+<script id="wp-embed-fit">
+/* Opened from the case-study lightbox (inside a frame): scale the 393px phone to the frame's width and fill its height, like lotus.html?embed=lb */
+(function(){if(window.self===window.top)return;var R=document.documentElement;R.classList.add('wp-embed-fit');
+function fit(){var ph=document.querySelector('.phone');if(!ph)return;var k=innerWidth/393;ph.style.zoom=k;ph.style.height=Math.round(innerHeight/k)+'px';ph.style.minHeight='0';ph.style.maxHeight='none';}
+document.addEventListener('DOMContentLoaded',fit);addEventListener('resize',fit);addEventListener('load',fit);})();
+</script>
+<style>html.wp-embed-fit,html.wp-embed-fit body{overflow:hidden!important}html.wp-embed-fit .phone{border-radius:0!important;box-shadow:none!important;margin:0!important}</style>
 </head>
 <body>
 

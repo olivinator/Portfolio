@@ -602,7 +602,7 @@ document.addEventListener('DOMContentLoaded',fit);addEventListener('resize',fit)
 <script>document.documentElement.classList.add(window.self!==window.top?'embedded':'standalone')</script>
 <script id="wp-embed-card">
 /* ?embed=card (small card) and ?embed=lb (lightbox): scale the 393px phone to the frame's width and fill its height. */
-(function(){var m=/[?&]embed=(card|lb)/.exec(location.search);if(!m)return;var R=document.documentElement;R.classList.add('wp-embed-fit','wp-embed-'+m[1]);
+(function(){var m=/[?&]embed=(card|lb)/.exec(location.search);if(!m&&window.self!==window.top)m=[0,'lb'];if(!m)return;var R=document.documentElement;R.classList.add('wp-embed-fit','wp-embed-'+m[1]);
 function fit(){var ph=document.querySelector('.phone');if(!ph)return;var k=innerWidth/393;ph.style.zoom=k;ph.style.height=Math.round(innerHeight/k)+'px';ph.style.minHeight='0';ph.style.maxHeight='none';}
 document.addEventListener('DOMContentLoaded',fit);addEventListener('resize',fit);addEventListener('load',fit);})();
 </script>

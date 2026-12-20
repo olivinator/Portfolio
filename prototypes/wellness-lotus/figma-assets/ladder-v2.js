@@ -16,19 +16,20 @@ function renderLadderSteps(list, steps, currentName) {
   };
   // v4 uses the newer lotus art, cropped into circle thumbnails with the hero's calm colour treatment
   if (document.documentElement.hasAttribute('data-v4')) ['Needs Care', 'Emerging', 'Growing', 'Thriving', 'Flourishing'].forEach(function(n) {
-    LOTUS[n] = 'figma-assets/lotus-v4-' + n.toLowerCase().replace(' ', '') + '-thumb2.png';
+    LOTUS[n] = 'figma-assets/lotus-v4-' + n.toLowerCase().replace(' ', '') + '-thumb2.png?v=ct7';
   });
   var CHEV = '<svg class="lad-chev" viewBox="0 0 20 20" aria-hidden="true"><path d="M2.25 6.2 10 13.8l7.75-7.6"/></svg>';
   // The v4 sheet (Figma node 1000:8577) uses the Material arrow_back_ios_new glyph turned to point down
   CHEV += '<svg class="lad-chev-v4" viewBox="0 0 24 24" aria-hidden="true"><path transform="rotate(-90 12 12)" d="M16 21.3077L6.69225 12L16 2.69225L17.0635 3.75575L8.81925 12L17.0635 20.2443L16 21.3077Z"/></svg>';
   var currentIndex = steps.map(function(s) { return s.name; }).indexOf(currentName);
+  // No assigned stage (thin data): every stage gets the not-reached style, a beige dashed rail and beige rings, instead of teal
   var uid = 'lad' + Math.random().toString(36).slice(2, 7);
   list.classList.add('lad-list');
   list.innerHTML = steps.map(function(s, i) {
     var isCurrent = s.name === currentName;
     var id = uid + '-' + i;
     var imgClass = s.name === 'Still Building' ? ' class="small"' : s.name === 'Emerging' ? ' class="bud"' : '';
-    return '<section class="lad-step' + (isCurrent ? ' open current' : '') + (i < currentIndex ? ' above' : '') + '">' +
+    return '<section class="lad-step' + (isCurrent ? ' open current' : '') + (i < currentIndex || currentIndex < 0 ? ' above' : '') + '">' +
       '<div class="lad-rail" aria-hidden="true"><span class="seg-top"></span>' +
         '<span class="lad-circle"><span class="lad-clip"><img src="' + LOTUS[s.name] + '" alt=""' + imgClass + '></span></span>' +
         '<span class="seg"></span></div>' +

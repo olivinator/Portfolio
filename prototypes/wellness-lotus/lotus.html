@@ -1441,8 +1441,8 @@ document.addEventListener('DOMContentLoaded',fit);addEventListener('resize',fit)
 <script src="https://cdn.jsdelivr.net/npm/@rive-app/canvas-single@2.55.1/rive.js"></script>
 <script src="figma-assets/lotus-riv.js"></script>
 <script src="figma-assets/pillar-data.js"></script>
-<script src="figma-assets/ladder-data.js"></script>
-<script src="figma-assets/ladder-v2.js"></script>
+<script src="figma-assets/ladder-data.js?v=ct7"></script>
+<script src="figma-assets/ladder-v2.js?v=ct7"></script>
 <script>
 /* ── Per-pillar detail copy + leaf art (the parts pillar-data.js doesn't
    already cover). Mirrors the 6 standalone pillar-detail-*.html pages —
@@ -1451,7 +1451,7 @@ document.addEventListener('DOMContentLoaded',fit);addEventListener('resize',fit)
    single view to switch instead of six pages to navigate between. ── */
 var PILLAR_DETAIL = {
   emotional: {
-    stateQuote: "You move through hard feelings without losing yourself in them, and you recover faster. You know yourself well enough that not much catches you completely off guard.",
+    stateQuote: "A rough conversation can still sting, but it doesn't take over your whole day. You can usually name what you're feeling while it's happening, and you trust yourself to find your footing again.",
     snapshotBody: "Something shifted over the last month. In early July you wrote, \"I noticed I was getting worked up and actually stopped before I said anything.\" That kind of catch-yourself moment has shown up three more times since. Your mood ratings tell a similar story: the swings are smaller than they were in the spring, and the recoveries are faster. What stands out most is that hard days still happen, but they don't seem to knock you as far off course. That's what's shaping this picture: not the absence of difficulty, but a real change in how you move through it.",
     about: {
       reflects: "Understanding what your emotions are telling you, and building the awareness to respond instead of react.",
@@ -1462,7 +1462,7 @@ var PILLAR_DETAIL = {
     }
   },
   physical: {
-    stateQuote: "Sleep, movement, or energy patterns are becoming more visible to you. You're experimenting with small changes and starting to notice their effects.",
+    stateQuote: "You've noticed you're shorter with people after a bad night, or calmer on days you move. You're trying an earlier bedtime or a walk at lunch to see what changes.",
     snapshotBody: "Sleep and energy have come up more in what you've shared over the last few weeks. On the 12th you wrote, \"Actually went to bed on time and could tell the difference the next day.\" That's a shift from earlier in the month, when tired and drained showed up more often without much reflection on why. Your mood ratings on better-rested days tend to run higher too. What that suggests is that you're starting to connect the dots between how you're sleeping and how you feel, even if the habit itself is still inconsistent.",
     about: {
       reflects: "How your body's daily rhythms, like sleep, movement, and energy, directly shape your emotional state, often in ways you haven't connected yet.",
@@ -1473,7 +1473,7 @@ var PILLAR_DETAIL = {
     }
   },
   social: {
-    stateQuote: "You want more depth in your relationships but don't quite know how to get there. Some connections are starting to mean more than others. You're just not sure which ones yet.",
+    stateQuote: "You leave some conversations wishing you'd said what was really going on. Now and then a coffee or a call goes deeper than usual, and you notice how good it felt.",
     snapshotBody: "Connection has shown up a few times in what you've shared, though not in a steady pattern yet. Last week you wrote, \"kind of a lonely week but I don't really know what I want to do about it,\" and a few days later, \"talked to M for an hour, felt like myself again.\" Those two entries sit close together, on opposite ends of your mood ratings for the week. What that suggests is that connection is doing real work for you emotionally, even if it's still inconsistent right now.",
     about: {
       reflects: "Whether your relationships actually leave you feeling restored, and what kinds of connection genuinely sustain you.",
@@ -1484,7 +1484,7 @@ var PILLAR_DETAIL = {
     }
   },
   cognitive: {
-    stateQuote: "Motivation is hard to find. Tasks that used to feel manageable feel heavier, or you're going through the motions without much real engagement.",
+    stateQuote: "You read the same paragraph three times and it still doesn't stick. Simple decisions feel heavy, and things that used to interest you feel like work.",
     snapshotBody: "Mental fog and low motivation have come up as a theme in what you've shared recently, more than any other pattern this month. Tasks that would normally feel manageable have felt heavier, and there's been less mention of anything that sparked curiosity or interest. This is often one of the quieter areas to slip when things get heavy, and one that tends to respond well to small shifts. It might be worth naming in your next session.",
     about: {
       reflects: "Whether your mind feels engaged or quietly depleted, and how that signal affects your mood, motivation, and resilience.",
@@ -1721,7 +1721,7 @@ function isAtmos(n) { return n === 'atmosphere' || n === 'v4'; } // v4 keeps onl
 // The layered layout runs its own Rive file, built from the per-petal PNG layers
 // (Lotus-Rive-Layers) with the same bones, float, ripples and opening. Loaded on first use.
 var LAYOUT_RIV = { layered: 'LOTUS_LAYERS_RIV_B64', atmosphere: 'LOTUS_LAYERS_RIV_B64', v4: 'LOTUS_V4_RIV_B64' };
-var LAYOUT_RIV_SRC = { LOTUS_LAYERS_RIV_B64: 'figma-assets/lotus-layers-riv.js', LOTUS_V4_RIV_B64: 'figma-assets/lotus-v4-riv.js' };
+var LAYOUT_RIV_SRC = { LOTUS_LAYERS_RIV_B64: 'figma-assets/lotus-layers-riv.js', LOTUS_V4_RIV_B64: 'figma-assets/lotus-v4-riv.js?v=ct7' };
 var riveFileKey = null, riveLastState = null, rivLoading = {};
 function rivKey() { return LAYOUT_RIV[heroLayout] || 'LOTUS_RIV_B64'; }
 function loadRiv(key, done) {
